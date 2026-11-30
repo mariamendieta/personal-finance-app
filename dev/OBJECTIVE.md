@@ -10,6 +10,4 @@ This file holds the single objective currently being worked on, in the spirit of
 
 ## Objective
 
-**None active.** The Unclassified-bucket rule expansion shipped 2026-07-06 (see `CHANGELOG.md`): 2026 Unclassified YTD dropped $3,796 → $2,434, and the remainder is entirely VENMO, which cannot be auto-ruled (outgoing Venmo has no recipient in the CSV description) — handle via the monthly Unclassified review + `transaction_notes.json`.
-
-On deck if/when the forecast objective reaches phase 3 (optional mirror): build a cash-flow projection / run-rate forecast view in the dashboard. Note Maria already has a local (unpushed) run-rate forecast view — push and build on that rather than starting fresh.
+**Measure household and investment performance** (cross-repo). Plan, data collection and status live in the private data repo's `OBJECTIVE.md`. App-side work, in order: coverage-aware chaining in the Returns view, a returns-first Investments dashboard, a household net worth page with a net worth bridge, then benchmark and drift. Nothing private belongs in this public repo.
