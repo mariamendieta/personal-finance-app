@@ -454,10 +454,6 @@ def detect_parser(filepath: Path):
         return parse_alaska_card, "Alaska-Michael"
     elif "cash-rewards" in name or "cashrewards" in name:
         return parse_alaska_card, "CashRewards-Michael"
-    elif "_3728" in name:
-        return parse_alaska_card, "Alaska-Michael"
-    elif "_2382" in name:
-        return parse_alaska_card, "CashRewards-Michael"
     elif "alaska" in name:
         return parse_alaska_card, "Alaska"
     elif "citi" in name or "aadvantage" in name:
