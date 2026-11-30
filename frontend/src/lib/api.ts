@@ -240,6 +240,28 @@ export interface Household {
   gaps: string[];
 }
 
+export interface DriftRow {
+  group: string;
+  value: number;
+  pct: number;
+  target_pct: number | null;
+  drift_points: number | null;
+  value_vs_target: number | null;
+  status: "within band" | "over" | "under" | "no target";
+}
+
+export interface AllocationDrift {
+  configured: boolean;
+  snapshot: string;
+  total?: number;
+  band_points?: number;
+  rows?: DriftRow[];
+  warnings?: string[];
+  as_of?: string | null;
+  source?: string;
+  excluded?: string[];
+}
+
 export interface Account {
   label: string;
   filePrefix: string;
@@ -356,6 +378,7 @@ export const api = {
   getConcentration: (snapshot: string, top = 10) => fetchAPI<Concentration>("/api/positions/concentration", { snapshot, top }),
   getReturns: (window: string, end: string) => fetchAPI<ReturnsResponse>("/api/returns", { window, end }),
 
+  getDrift: (snapshot: string) => fetchAPI<AllocationDrift>("/api/portfolio/drift", { snapshot }),
   getHousehold: () => fetchAPI<Household>("/api/household"),
   getAccountInstructions: () => fetchAPI<AccountInstructions>("/api/accounts/instructions"),
 

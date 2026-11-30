@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Query
 
-from ..services import portfolio_service
+from ..services import portfolio_service, target_service
 
 router = APIRouter(prefix="/api/portfolio", tags=["portfolio"])
 
@@ -35,3 +35,8 @@ def retirement_vs_taxable(snapshot: str = Query(...)):
 @router.get("/compare")
 def compare(current: str = Query(...), previous: str = Query(...)):
     return portfolio_service.get_comparison(current, previous)
+
+
+@router.get("/drift")
+def drift(snapshot: str = Query(...)):
+    return target_service.get_drift(snapshot)

@@ -1,0 +1,11 @@
+{
+  "as_of": "2026-03-09",
+  "source": "Illustrative demo target, not a recommendation. Replace with your own agreed numbers.",
+  "band_points": 5,
+  "exclude": ["Cash"],
+  "groups": {
+    "Equity": ["US Equity", "International Equity"],
+    "Bonds": ["Fixed Income"]
+  },
+  "targets": { "Equity": 65, "Bonds": 35 }
+}

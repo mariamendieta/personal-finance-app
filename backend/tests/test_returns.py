@@ -16,7 +16,7 @@ _TMP = tempfile.TemporaryDirectory()
 os.environ["DATA_MODE"] = "production"
 os.environ["PRODUCTION_DATA_DIR"] = _TMP.name
 
-from backend.app.services import household_service, portfolio_service, positions_service, returns_service  # noqa: E402
+from backend.app.services import household_service, portfolio_service, positions_service, returns_service, target_service  # noqa: E402
 
 ROOT = Path(_TMP.name) / "InvestmentPortfolio"
 
@@ -336,6 +336,47 @@ class Household(unittest.TestCase):
             for name in ("balances.json", "liabilities.json", "household.json"):
                 (data / name).unlink(missing_ok=True)
             d = ROOT / snap
+            for f in d.iterdir():
+                f.unlink()
+            d.rmdir()
+
+
+
+class TargetDrift(unittest.TestCase):
+    VALUES = {"US Equity": 500.0, "International Equity": 100.0, "Fixed Income": 200.0, "Cash": 200.0}
+
+    def test_groups_exclusions_and_band(self):
+        cfg = {"exclude": ["Cash"], "band_points": 5,
+               "groups": {"Equity": ["US Equity", "International Equity"], "Bonds": ["Fixed Income"]},
+               "targets": {"Equity": 70, "Bonds": 30}}
+        r = target_service.compute_drift(self.VALUES, cfg)
+        self.assertEqual(r["total"], 800)                          # cash excluded
+        eq = next(x for x in r["rows"] if x["group"] == "Equity")
+        self.assertAlmostEqual(eq["pct"], 75.0)
+        self.assertAlmostEqual(eq["drift_points"], 5.0)
+        self.assertEqual(eq["status"], "within band")             # exactly at the band edge
+        self.assertAlmostEqual(eq["value_vs_target"], 600 - 0.70 * 800)
+        self.assertEqual(r["warnings"], [])
+
+    def test_over_under_and_untargeted(self):
+        r = target_service.compute_drift(self.VALUES, {"targets": {"US Equity": 40, "Fixed Income": 40, "Cash": 20}, "band_points": 2})
+        by = {x["group"]: x for x in r["rows"]}
+        self.assertEqual(by["US Equity"]["status"], "over")        # 50% vs 40%
+        self.assertEqual(by["Fixed Income"]["status"], "under")    # 20% vs 40%
+        self.assertEqual(by["International Equity"]["status"], "no target")
+        self.assertIsNone(by["International Equity"]["drift_points"])
+
+    def test_warns_when_targets_do_not_add_to_100(self):
+        r = target_service.compute_drift(self.VALUES, {"targets": {"US Equity": 60, "Fixed Income": 30}})
+        self.assertTrue(any("90" in w for w in r["warnings"]))
+
+    def test_not_configured_without_a_file(self):
+        (Path(_TMP.name) / "target_allocation.json").unlink(missing_ok=True)
+        write_snapshot("2032-01-31", [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 1000, 900)])
+        try:
+            self.assertEqual(target_service.get_drift("2032-01-31"), {"configured": False, "snapshot": "2032-01-31"})
+        finally:
+            d = ROOT / "2032-01-31"
             for f in d.iterdir():
                 f.unlink()
             d.rmdir()
