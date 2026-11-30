@@ -62,28 +62,34 @@ def _to_date(snapshot: str) -> date:
     return date.fromisoformat(snapshot[:10])
 
 
-def _load_flows(snapshot: str, start: date, end: date, aliases: dict[str, str]):
-    """Flows in (start, end] from the end snapshot's flows.csv.
+def _load_flows(snapshots: list[str], start: date, end: date, aliases: dict[str, str]):
+    """Flows in (start, end] from the flows.csv of each given snapshot folder.
 
-    Returns None when the file is missing (flows unknown), else a dict
-    account key -> list of (day offset from start, amount).
+    Each file lists money in and out since its previous snapshot (the end
+    snapshot's file may also hold a backfill covering the whole window). The
+    folders passed are those dated inside the period, including snapshots that
+    are skipped for returns, so their flows still count.
+
+    Returns None when none of the folders has a flows.csv (flows unknown),
+    else a dict account key -> list of (day offset from start, amount).
     """
-    path = PORTFOLIO_ROOT / snapshot / "flows.csv"
-    if not path.exists():
+    paths = [PORTFOLIO_ROOT / s / "flows.csv" for s in snapshots if (PORTFOLIO_ROOT / s / "flows.csv").exists()]
+    if not paths:
         return None
-    raw = pd.read_csv(path, dtype=str, keep_default_na=False)
     flows: dict[str, list[tuple[int, float]]] = {}
-    for _, row in raw.iterrows():
-        if str(row.get("type", "")).strip().lower() in NON_FLOW_TYPES:
-            continue
-        try:
-            d = date.fromisoformat(str(row["date"]).strip()[:10])
-            amount = float(re.sub(r"[$,\s]", "", str(row["amount"])))
-        except (ValueError, KeyError):
-            continue
-        if not (start < d <= end):
-            continue
-        flows.setdefault(_key(row.get("account", ""), aliases), []).append(((d - start).days, amount))
+    for path in paths:
+        raw = pd.read_csv(path, dtype=str, keep_default_na=False)
+        for _, row in raw.iterrows():
+            if str(row.get("type", "")).strip().lower() in NON_FLOW_TYPES:
+                continue
+            try:
+                d = date.fromisoformat(str(row["date"]).strip()[:10])
+                amount = float(re.sub(r"[$,\s]", "", str(row["amount"])))
+            except (ValueError, KeyError):
+                continue
+            if not (start < d <= end):
+                continue
+            flows.setdefault(_key(row.get("account", ""), aliases), []).append(((d - start).days, amount))
     return flows
 
 
@@ -130,20 +136,37 @@ def get_returns(window: str = "ytd", end: str | None = None) -> dict:
         return _empty(window, end, warnings + ["Not enough snapshots for this window."])
 
     aliases = _aliases()
-    chain_snaps = [s for s in snaps if start <= s <= end]
-    values = {s: _account_values(s, aliases) for s in chain_snaps}
+    in_window = [s for s in snaps if start <= s <= end]
+    values = {s: _account_values(s, aliases) for s in in_window}
+
+    # Anchor accounts: those present at both ends of the window. Only they are
+    # counted, so household numbers describe one fixed set of accounts. An
+    # intermediate snapshot is used only if it contains every anchor account;
+    # partial snapshots are skipped (their flows files still count).
+    anchor = set(values[start]) & set(values[end])
+    if not anchor:
+        return _empty(window, end, warnings + [f"No accounts appear in both {start} and {end}."])
+    middle = [s for s in in_window if start < s < end]
+    used = [s for s in middle if anchor <= set(values[s])]
+    chain_snaps = [start] + used + [end]
+    skipped = [s for s in middle if s not in used]
+    if skipped:
+        warnings.append("Partial snapshots not used (they lack some accounts in the window): "
+                        + ", ".join(skipped) + ".")
+    not_in_both = sorted({values[end][k]["name"] for k in values[end] if k not in anchor}
+                         | {values[start][k]["name"] for k in values[start] if k not in anchor})
+    if not_in_both:
+        warnings.append(f"Not counted (not in both {start} and {end}): {', '.join(not_in_both)}.")
 
     # Per period, per account entries.
     periods: list[dict] = []
     for prev, cur in zip(chain_snaps, chain_snaps[1:]):
         d0, d1 = _to_date(prev), _to_date(cur)
         days = (d1 - d0).days
-        flows = _load_flows(cur, d0, d1, aliases)
-        both = [k for k in values[cur] if k in values[prev]]
-        only_cur = [values[cur][k]["name"] for k in values[cur] if k not in values[prev]]
-        only_prev = [values[prev][k]["name"] for k in values[prev] if k not in values[cur]]
+        flow_sources = [s for s in in_window if d0 < _to_date(s) <= d1]
+        flows = _load_flows(flow_sources, d0, d1, aliases)
         entries = []
-        for k in both:
+        for k in sorted(anchor):
             v0, v1 = values[prev][k]["value"], values[cur][k]["value"]
             entry = {"key": k, "name": values[cur][k]["name"],
                      "account_type": values[cur][k]["account_type"],
@@ -157,10 +180,6 @@ def get_returns(window: str = "ytd", end: str | None = None) -> dict:
             entries.append(entry)
         if flows is None:
             warnings.append(f"{cur}: no flows.csv, so returns for {prev} to {cur} cannot be computed (value change only).")
-        if only_cur:
-            warnings.append(f"{prev} to {cur}: not in the earlier snapshot, left out: {', '.join(sorted(only_cur))}.")
-        if only_prev:
-            warnings.append(f"{prev} to {cur}: missing from the later snapshot, left out: {', '.join(sorted(only_prev))}.")
         periods.append({"start": prev, "end": cur, "days": days, "flows_known": flows is not None,
                         "entries": entries})
 

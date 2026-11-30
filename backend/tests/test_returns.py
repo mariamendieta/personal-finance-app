@@ -118,18 +118,49 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(r["household"]["value_change"], 1680 - 1500)
         self.assertTrue(any("no flows.csv" in w for w in r["warnings"]))
 
-    def test_partial_coverage_is_flagged(self):
+    def test_account_missing_at_the_end_is_excluded_and_flagged(self):
         d = ROOT / "2026-03-31"
         write_snapshot("2026-03-31", [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 1000, 800)],
                        flows="")
         try:
             r = returns_service.get_returns("all", end="2026-03-31")
-            self.assertFalse(r["household"]["coverage_complete"])  # IRA dropped in the last period
-            self.assertTrue(any("left out" in w for w in r["warnings"]))
+            h = r["household"]
+            self.assertTrue(h["coverage_complete"])            # only the accounts at both ends are counted
+            self.assertEqual([a["account"] for a in r["accounts"]], ["Brokerage"])
+            self.assertTrue(any("Not counted" in w and "IRA" in w for w in r["warnings"]))
         finally:
             for f in d.iterdir():
                 f.unlink()
             d.rmdir()
+
+    def test_partial_snapshot_is_skipped_but_its_flows_count(self):
+        # Baseline and end have both accounts; the middle snapshot lacks the IRA, so it is not used.
+        names = ["2026-12-31", "2027-02-15", "2027-04-30"]
+        write_snapshot("2026-12-31", [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 1000, 900),
+                                      ("IRA", "Roth IRA", "VTI", "Total Market", "US Equity", 500, 400)])
+        write_snapshot("2027-02-15", [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 1080, 900)],
+                       flows="2027-02-10,X,Brokerage,,deposit,100,paycheck,f\n")
+        write_snapshot("2027-04-30", [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 1200, 900),
+                                      ("IRA", "Roth IRA", "VTI", "Total Market", "US Equity", 480, 400)],
+                       flows="2027-03-20,X,IRA,,withdrawal,-50,f,f\n")
+        try:
+            r = returns_service.get_returns("ytd", end="2027-04-30")
+            self.assertEqual(r["start_snapshot"], "2026-12-31")
+            self.assertEqual(len(r["periods"]), 1)                                  # one period, baseline to end
+            self.assertTrue(any("Partial snapshots not used" in w and "2027-02-15" in w for w in r["warnings"]))
+            h = r["household"]
+            # Brokerage: gain 100, denominator 1000 + 100*(120-41)/120 ; IRA: gain 30, denominator 500 - 50*(120-79)/120
+            denom = (1000 + 100 * 79 / 120) + (500 - 50 * 41 / 120)
+            self.assertAlmostEqual(h["gain"], 130)
+            self.assertAlmostEqual(h["net_flows"], 50)
+            self.assertAlmostEqual(h["return_pct"], 130 / denom * 100, places=6)
+            self.assertTrue(h["coverage_complete"])
+        finally:
+            for n in names:
+                d = ROOT / n
+                for f in d.iterdir():
+                    f.unlink()
+                d.rmdir()
 
     def test_prev_window(self):
         r = returns_service.get_returns("prev", end="2026-01-31")
