@@ -149,6 +149,23 @@ export interface PositionRow {
   value: number;
   cost: number | null;
   unrealized_gl: number | null;
+  source_file?: string;
+}
+
+export interface ConcentrationItem {
+  ticker: string;
+  description: string;
+  value: number;
+  pct_of_total: number;
+  accounts: number;
+  category: string;
+}
+
+export interface Concentration {
+  snapshot: string;
+  total_value: number;
+  items: ConcentrationItem[];
+  top_pct: number;
 }
 
 export interface PositionsResponse {
@@ -163,6 +180,7 @@ export interface PositionsResponse {
     total_value: number;
   };
   reconciliation: { account: string; positions_total: number; balance: number | null; difference: number | null }[] | null;
+  freshness: { account: string; as_of: string; days_old: number; value: number }[];
   categories: string[];
   account_types: string[];
 }
@@ -312,6 +330,7 @@ export const api = {
   getComparison: (current: string, previous: string) => fetchAPI<PortfolioComparison>("/api/portfolio/compare", { current, previous }),
 
   getPositions: (snapshot: string) => fetchAPI<PositionsResponse>("/api/positions", { snapshot }),
+  getConcentration: (snapshot: string, top = 10) => fetchAPI<Concentration>("/api/positions/concentration", { snapshot, top }),
   getReturns: (window: string, end: string) => fetchAPI<ReturnsResponse>("/api/returns", { window, end }),
 
   getAccountInstructions: () => fetchAPI<AccountInstructions>("/api/accounts/instructions"),

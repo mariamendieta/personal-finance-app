@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 
 import pandas as pd
 
@@ -61,7 +62,7 @@ ASSET_CLASS_TO_CATEGORY = {
 POSITION_COLUMNS = [
     "account", "account_type", "tax_bucket", "position_category",
     "asset_class", "ticker", "description", "quantity", "price",
-    "value", "cost", "unrealized_gl",
+    "value", "cost", "unrealized_gl", "source_file",
 ]
 
 
@@ -119,7 +120,7 @@ def _finish(df: pd.DataFrame) -> pd.DataFrame:
     """Add derived fields and guarantee the column set."""
     overrides = _overrides()
     df = df.copy()
-    for col in ("ticker", "description", "asset_class"):
+    for col in ("ticker", "description", "asset_class", "source_file"):
         if col not in df.columns:
             df[col] = ""
         df[col] = df[col].fillna("").astype(str)
@@ -148,6 +149,7 @@ def _read_positions_csv(path) -> pd.DataFrame:
         "price": _num(raw.get("price", pd.Series("", index=raw.index))),
         "value": _num(raw["value"]),
         "cost": _num(raw.get("cost_basis", pd.Series("", index=raw.index))),
+        "source_file": raw.get("source_file", ""),
     })
     df["unrealized_gl"] = df["value"] - df["cost"]
     return df
@@ -202,12 +204,69 @@ def _reconcile(snapshot: str, df: pd.DataFrame) -> list[dict] | None:
     return rows
 
 
+_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def get_freshness(df: pd.DataFrame, snapshot: str) -> list[dict]:
+    """Accounts whose data is older than the snapshot date.
+
+    A row's source_file can carry a date ("valued 2026-11-27", "carried forward
+    from 2026-11-08"). Accounts with a date earlier than the snapshot's are
+    reported, oldest first, so stale data is visible instead of looking current.
+    """
+    try:
+        snap_date = date.fromisoformat(snapshot[:10])
+    except ValueError:
+        return []
+    out = []
+    for account, grp in df.groupby("account"):
+        dates = []
+        for src in grp["source_file"].dropna().astype(str).unique():
+            for found in _DATE_RE.findall(src):
+                try:
+                    dates.append(date.fromisoformat(found))
+                except ValueError:
+                    pass
+        if not dates:
+            continue
+        oldest = min(dates)
+        if oldest < snap_date:
+            out.append({"account": account, "as_of": oldest.isoformat(),
+                        "days_old": (snap_date - oldest).days,
+                        "value": float(grp["value"].sum())})
+    return sorted(out, key=lambda x: -x["days_old"])
+
+
+def get_concentration(snapshot: str, top: int = 10) -> dict:
+    """Largest single holdings, consolidated across accounts by ticker.
+
+    Cash and positions without a ticker (balance-only accounts) are left out.
+    Percentages are of the whole portfolio, cash included.
+    """
+    df = load_positions(snapshot)
+    total = float(df["value"].sum()) if not df.empty else 0.0
+    held = df[(df["ticker"].str.strip() != "") & (df["position_category"] != "Cash")]
+    rows = []
+    for ticker, grp in held.groupby("ticker"):
+        value = float(grp["value"].sum())
+        desc = grp.sort_values("value", ascending=False)["description"].iloc[0]
+        rows.append({"ticker": ticker, "description": desc, "value": value,
+                     "pct_of_total": round(value / total * 100, 2) if total else 0,
+                     "accounts": int(grp["account"].nunique()),
+                     "category": grp["position_category"].iloc[0]})
+    rows.sort(key=lambda r: -r["value"])
+    items = rows[:top]
+    return {"snapshot": snapshot, "total_value": total, "items": items,
+            "top_pct": round(sum(r["pct_of_total"] for r in items), 2)}
+
+
 def get_positions(snapshot: str, account: str | None = None, bucket: str | None = None,
                   category: str | None = None, account_type: str | None = None,
                   q: str | None = None) -> dict:
     df = load_positions(snapshot)
     source = snapshot_source(snapshot)
     reconciliation = _reconcile(snapshot, df) if source == "positions.csv" else None
+    freshness = get_freshness(df, snapshot)
 
     # Data-quality numbers describe the whole snapshot, not the filtered view.
     total_value = float(df["value"].sum())
@@ -244,6 +303,7 @@ def get_positions(snapshot: str, account: str | None = None, bucket: str | None 
         },
         "quality": quality,
         "reconciliation": reconciliation,
+        "freshness": freshness,
         "categories": CATEGORIES,
         "account_types": ACCOUNT_TYPES,
     }

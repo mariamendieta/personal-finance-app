@@ -251,5 +251,45 @@ class DashboardsShareOneSource(unittest.TestCase):
         self.assertEqual(comp["change"], 0)
 
 
+
+class FreshnessAndConcentration(unittest.TestCase):
+    SNAP = "2029-06-30"
+
+    @classmethod
+    def setUpClass(cls):
+        d = ROOT / cls.SNAP
+        d.mkdir(parents=True, exist_ok=True)
+        rows = [
+            # account, type, ticker, desc, class, value, source_file
+            ("Fresh", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 600, "site page 2029-06-30"),
+            ("Fresh", "Taxable", "CASH", "Cash", "Cash", 200, "site page 2029-06-30"),
+            ("Old", "Roth IRA", "VOO", "S&P 500 ETF", "US Equity", 100, "carried forward from 2029-06-01 (not rechecked)"),
+            ("Old", "Roth IRA", "AAA", "Single stock", "US Equity", 50, "carried forward from 2029-06-01 (not rechecked)"),
+            ("Chase-like", "Taxable", "BBB", "Another stock", "US Equity", 50, "raw/export.csv"),
+        ]
+        body = "".join(f"{cls.SNAP},X,{a},,{t},,{tk},{ds},{ac},,,{v},,{src}\n" for a, t, tk, ds, ac, v, src in rows)
+        (d / "positions.csv").write_text(HEADER + body)
+
+    @classmethod
+    def tearDownClass(cls):
+        d = ROOT / cls.SNAP
+        for f in d.iterdir():
+            f.unlink()
+        d.rmdir()
+
+    def test_stale_account_is_flagged(self):
+        fr = positions_service.get_positions(self.SNAP)["freshness"]
+        self.assertEqual([(f["account"], f["as_of"], f["days_old"]) for f in fr], [("Old", "2029-06-01", 29)])
+
+    def test_concentration_consolidates_by_ticker_and_skips_cash(self):
+        c = positions_service.get_concentration(self.SNAP, top=3)
+        self.assertEqual(c["total_value"], 1000)
+        first = c["items"][0]
+        self.assertEqual((first["ticker"], first["value"], first["accounts"]), ("VOO", 700, 2))   # 600 + 100 across accounts
+        self.assertAlmostEqual(first["pct_of_total"], 70.0)
+        self.assertNotIn("CASH", [i["ticker"] for i in c["items"]])
+        self.assertEqual(len(c["items"]), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

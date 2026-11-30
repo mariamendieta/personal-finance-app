@@ -10,6 +10,7 @@ import AssetAllocationPie from "@/components/investments/AssetAllocationPie";
 import AccountsPie from "@/components/investments/AccountsPie";
 import RetirementVsTaxable from "@/components/investments/RetirementVsTaxable";
 import SnapshotComparison from "@/components/investments/SnapshotComparison";
+import Concentration from "@/components/investments/Concentration";
 import AddInvestmentsTab from "@/components/investments/AddInvestmentsTab";
 import PositionsTab from "@/components/investments/PositionsTab";
 import ReturnsTab from "@/components/investments/ReturnsTab";
@@ -88,6 +89,14 @@ export default function InvestmentsPage() {
     queryFn: () => api.getComparison(snapshot, priorMonthSnapshot),
     enabled: !!snapshot && !!priorMonthSnapshot && snapshot !== priorMonthSnapshot,
   });
+  // True year-to-date return (time-weighted, after deposits and withdrawals) when flows are known.
+  const { data: ytdReturns } = useQuery({
+    queryKey: ["returns-ytd", snapshot],
+    queryFn: () => api.getReturns("ytd", snapshot),
+    enabled: !!snapshot,
+  });
+  const ytdReturn = ytdReturns?.household?.return_pct ?? null;
+
   const { data: ytdComparison } = useQuery({
     queryKey: ["comparison-ytd", snapshot, ytdSnapshot],
     queryFn: () => api.getComparison(snapshot, ytdSnapshot),
@@ -170,6 +179,14 @@ export default function InvestmentsPage() {
                     accent={priorMonthComparison && priorMonthComparison.change >= 0 ? "verde" : "coral"}
                     note={priorMonthComparison ? shortCoverage(priorMonthComparison) : undefined}
                   />
+                  {ytdReturn !== null && ytdReturns?.household ? (
+                    <MetricCard
+                      label={`YTD Return (from ${ytdReturns.start_snapshot})`}
+                      value={`${ytdReturn >= 0 ? "+" : ""}${ytdReturn.toFixed(2)}%`}
+                      accent={ytdReturn >= 0 ? "verde" : "coral"}
+                      note={`Time-weighted · ${formatCurrency(ytdReturns.household.gain ?? 0)} market gain · ${formatCurrency(ytdReturns.household.net_flows ?? 0)} contributed · ${ytdReturns.household.accounts_counted ?? 0} accounts`}
+                    />
+                  ) : (
                   <MetricCard
                     label={ytdSnapshot ? `YTD (from ${ytdSnapshot})` : "YTD"}
                     value={ytdComparison
@@ -178,6 +195,7 @@ export default function InvestmentsPage() {
                     accent={ytdComparison && ytdComparison.change >= 0 ? "verde" : "coral"}
                     note={ytdComparison ? shortCoverage(ytdComparison) : undefined}
                   />
+                  )}
                 </div>
               )}
 
@@ -187,6 +205,10 @@ export default function InvestmentsPage() {
                 {allocation && <AssetAllocationPie data={allocation} />}
                 {accounts && <AccountsPie data={accounts} />}
               </div>
+
+              <hr className="border-cool-gray my-8" />
+
+              <Concentration snapshot={snapshot} />
 
               <hr className="border-cool-gray my-8" />
 

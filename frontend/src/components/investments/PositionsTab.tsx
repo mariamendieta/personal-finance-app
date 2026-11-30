@@ -148,7 +148,7 @@ export default function PositionsTab({ snapshot }: { snapshot: string }) {
         <MetricCard label="Unrealized gain / loss" value={totalCost ? formatCurrency(totalGain) : "—"} accent={totalGain >= 0 ? "verde" : "coral"} />
       </div>
 
-      {(q.unknown_account_type_value > 0 || q.unclassified_value > 0 || mismatches.length > 0) && (
+      {(q.unknown_account_type_value > 0 || q.unclassified_value > 0 || mismatches.length > 0 || data.freshness.length > 0) && (
         <div className="mb-6 rounded-lg border border-marigold/50 bg-marigold/10 px-4 py-3 text-sm text-warm-charcoal">
           <p className="font-semibold mb-1">Data quality</p>
           <ul className="list-disc ml-5">
@@ -158,6 +158,9 @@ export default function PositionsTab({ snapshot }: { snapshot: string }) {
             {q.unclassified_value > 0 && (
               <li>{formatCurrency(q.unclassified_value)} ({formatPercent(q.unclassified_value / q.total_value * 100)}) has no position category (asset class unknown), usually because only an account balance was captured.</li>
             )}
+            {data.freshness.map(f => (
+              <li key={f.account}>{f.account} ({formatCurrency(f.value)}) is as of {f.as_of}, {f.days_old} day{f.days_old === 1 ? "" : "s"} before this snapshot.</li>
+            ))}
             {mismatches.map(m => (
               <li key={m.account}>{m.account}: positions total {formatCurrency(m.positions_total, 2)}{m.balance === null ? " has no matching balance" : ` differs from the balance by ${formatCurrency(m.difference ?? 0, 2)}`}.</li>
             ))}

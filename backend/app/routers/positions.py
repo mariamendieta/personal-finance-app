@@ -19,3 +19,8 @@ def positions(
     q: Optional[str] = Query(None, description="Search ticker or description"),
 ):
     return positions_service.get_positions(snapshot, account, bucket, category, account_type, q)
+
+
+@router.get("/concentration")
+def concentration(snapshot: str = Query(...), top: int = Query(10, ge=1, le=50)):
+    return positions_service.get_concentration(snapshot, top)
