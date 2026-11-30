@@ -37,6 +37,8 @@ So the same code serves synthetic demo data or the real private data, chosen ent
 | Cash flow | `routers/cashflow.py` | `cashflow_service.py` | `all_transactions.csv` |
 | Budget | `routers/budget.py` | `budget_service.py` | `budgets.json` |
 | Portfolio | `routers/portfolio.py` | `portfolio_service.py` | `Portfolio_Report.xlsx` |
+| Positions | `routers/positions.py` | `positions_service.py` | `<snapshot>/positions.csv`, else the holdings loader |
+| Returns | `routers/returns.py` | `returns_service.py` | per-snapshot positions + `flows.csv`, optional `account_aliases.json` |
 | Notes | `routers/notes.py` | `notes_service.py` | `transaction_notes.json` |
 | Action items | `routers/action_items.py` | `action_items_service.py` | `ActionItems.md` |
 | Upload | `routers/upload.py` | (writes CSVs into the data dir) | — |
@@ -54,5 +56,5 @@ So the same code serves synthetic demo data or the real private data, chosen ent
 ## Known constraints
 
 - Pipeline scripts are duplicated: generic copies in `Demo/`, household copies in the private data repo.
-- No automated test suite yet.
+- Only a small test suite so far (`backend/tests/`, run with `python3 -m unittest backend.tests.test_returns`).
 - CORS is open to `localhost:3000/3001` only (local-first app).

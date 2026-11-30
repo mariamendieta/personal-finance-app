@@ -31,7 +31,7 @@ def get_snapshots() -> list[str]:
     )
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=16)  # returns view loads every snapshot, so keep them all cached
 def load_holdings(snapshot_name: str) -> pd.DataFrame:
     mod = _load_portfolio_module()
     snapshot_dir = PORTFOLIO_ROOT / snapshot_name

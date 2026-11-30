@@ -11,6 +11,8 @@ import AccountsPie from "@/components/investments/AccountsPie";
 import RetirementVsTaxable from "@/components/investments/RetirementVsTaxable";
 import SnapshotComparison from "@/components/investments/SnapshotComparison";
 import AddInvestmentsTab from "@/components/investments/AddInvestmentsTab";
+import PositionsTab from "@/components/investments/PositionsTab";
+import ReturnsTab from "@/components/investments/ReturnsTab";
 
 export default function InvestmentsPage() {
   const { data: config } = useQuery({
@@ -96,6 +98,21 @@ export default function InvestmentsPage() {
 
   const familyName = config?.family_name || "Woffieta Family";
 
+  const snapshotPicker = (
+    <div className="mb-6">
+      <label className="text-sm font-semibold text-stone uppercase tracking-wide mr-3">Snapshot</label>
+      <select
+        value={snapshot}
+        onChange={e => setSelectedSnapshot(e.target.value)}
+        className="border border-stone rounded px-3 py-1.5 text-sm text-warm-charcoal"
+      >
+        {(snapshots || []).map(s => (
+          <option key={s} value={s}>{s}</option>
+        ))}
+      </select>
+    </div>
+  );
+
   return (
     <div>
       {/* Header */}
@@ -109,7 +126,7 @@ export default function InvestmentsPage() {
         </p>
       </div>
 
-      <Tabs tabs={["Dashboard", "Add Data"]}>
+      <Tabs tabs={["Dashboard", "Positions", "Returns", "Add Data"]}>
         {/* Dashboard tab */}
         <div>
           {isLoading ? (
@@ -122,19 +139,7 @@ export default function InvestmentsPage() {
             </div>
           ) : (
             <>
-              {/* Snapshot selector */}
-              <div className="mb-6">
-                <label className="text-sm font-semibold text-stone uppercase tracking-wide mr-3">Snapshot</label>
-                <select
-                  value={snapshot}
-                  onChange={e => setSelectedSnapshot(e.target.value)}
-                  className="border border-stone rounded px-3 py-1.5 text-sm text-warm-charcoal"
-                >
-                  {snapshots.map(s => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
+              {snapshotPicker}
 
               {summary && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -198,6 +203,16 @@ export default function InvestmentsPage() {
               )}
             </>
           )}
+        </div>
+
+        {/* Positions tab */}
+        <div>
+          {snapshot ? <>{snapshotPicker}<PositionsTab snapshot={snapshot} /></> : <p className="text-stone">No portfolio snapshots found.</p>}
+        </div>
+
+        {/* Returns tab */}
+        <div>
+          {snapshot ? <>{snapshotPicker}<ReturnsTab snapshot={snapshot} /></> : <p className="text-stone">No portfolio snapshots found.</p>}
         </div>
 
         {/* Add Data tab */}

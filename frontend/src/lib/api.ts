@@ -122,6 +122,63 @@ export interface PortfolioComparison {
   by_asset_class: ComparisonAssetClass[];
 }
 
+export interface PositionRow {
+  account: string;
+  account_type: string;
+  tax_bucket: string;
+  position_category: string;
+  asset_class: string;
+  ticker: string;
+  description: string;
+  quantity: number | null;
+  price: number | null;
+  value: number;
+  cost: number | null;
+  unrealized_gl: number | null;
+}
+
+export interface PositionsResponse {
+  snapshot: string;
+  source: "positions.csv" | "holdings";
+  rows: PositionRow[];
+  totals: { value: number; cost: number; unrealized_gl: number; count: number };
+  quality: {
+    unknown_account_type_value: number;
+    unclassified_value: number;
+    missing_cost_count: number;
+    total_value: number;
+  };
+  reconciliation: { account: string; positions_total: number; balance: number | null; difference: number | null }[] | null;
+  categories: string[];
+  account_types: string[];
+}
+
+export interface ReturnsSummary {
+  start_value: number;
+  end_value: number;
+  value_change: number;
+  coverage_complete: boolean;
+  net_flows: number | null;
+  gain: number | null;
+  return_pct: number | null;
+  periods_included: number;
+  periods_total: number;
+  accounts_in_latest?: number;
+  accounts_counted?: number;
+}
+
+export interface ReturnsResponse {
+  window: string;
+  start_snapshot: string | null;
+  end_snapshot: string;
+  periods: { start: string; end: string; days: number; flows_known: boolean }[];
+  household: ReturnsSummary | null;
+  buckets: (ReturnsSummary & { bucket: string })[];
+  accounts: (ReturnsSummary & { account: string; account_type: string; bucket: string; partial: boolean })[];
+  series: { date: string; household: number | null; retirement: number | null; taxable: number | null }[];
+  warnings: string[];
+}
+
 export interface Account {
   label: string;
   filePrefix: string;
@@ -233,6 +290,9 @@ export const api = {
   getByAccount: (snapshot: string) => fetchAPI<AccountHolding[]>("/api/portfolio/by-account", { snapshot }),
   getRetirementVsTaxable: (snapshot: string) => fetchAPI<RetirementVsTaxable>("/api/portfolio/retirement-vs-taxable", { snapshot }),
   getComparison: (current: string, previous: string) => fetchAPI<PortfolioComparison>("/api/portfolio/compare", { current, previous }),
+
+  getPositions: (snapshot: string) => fetchAPI<PositionsResponse>("/api/positions", { snapshot }),
+  getReturns: (window: string, end: string) => fetchAPI<ReturnsResponse>("/api/returns", { window, end }),
 
   // Budget
   getBudget: () => fetchAPI<Record<string, number>>("/api/budget/"),

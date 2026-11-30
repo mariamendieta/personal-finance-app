@@ -1,0 +1,151 @@
+"""Tests for positions and returns. Run from the repo root:
+
+    python3 -m unittest backend.tests.test_returns -v
+
+Uses a throwaway data directory with made-up snapshots, never real data.
+"""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+_TMP = tempfile.TemporaryDirectory()
+os.environ["DATA_MODE"] = "production"
+os.environ["PRODUCTION_DATA_DIR"] = _TMP.name
+
+from backend.app.services import positions_service, returns_service  # noqa: E402
+
+ROOT = Path(_TMP.name) / "InvestmentPortfolio"
+
+HEADER = "snapshot_date,institution,account,last4,account_type,owner,ticker,description,asset_class,quantity,price,value,cost_basis,source_file\n"
+
+
+def write_snapshot(name, rows, flows=None):
+    d = ROOT / name
+    d.mkdir(parents=True, exist_ok=True)
+    lines = [HEADER]
+    for account, atype, ticker, desc, aclass, value, cost in rows:
+        lines.append(f"{name},X,{account},,{atype},,{ticker},{desc},{aclass},,,{value},{cost},f.csv\n")
+    (d / "positions.csv").write_text("".join(lines))
+    if flows is not None:
+        (d / "flows.csv").write_text("date,institution,account,last4,type,amount,description,source_file\n" + flows)
+
+
+class DietzMath(unittest.TestCase):
+    def test_mid_period_deposit(self):
+        # 31-day period, 100 deposited on day 15: invested for 16/31 of the period.
+        gain, denom = returns_service.dietz(1000, 1130, [(15, 100)], 31)
+        self.assertAlmostEqual(gain, 30)
+        self.assertAlmostEqual(denom, 1000 + 100 * 16 / 31)
+
+    def test_no_flows_is_simple_return(self):
+        gain, denom = returns_service.dietz(200, 210, [], 30)
+        self.assertAlmostEqual(gain / denom, 0.05)
+
+    def test_chain(self):
+        self.assertAlmostEqual(returns_service.chain([0.10, -0.10]), -0.01)
+
+
+class Categories(unittest.TestCase):
+    def test_cash_crypto_and_overrides(self):
+        pc = positions_service.position_category
+        self.assertEqual(pc("MJLXX", "JPMORGAN LIQUID ASSETS MONEY MARKET", "Equity", {}), "Cash")
+        self.assertEqual(pc("QCERQ", "x", "", {}), "Cash")
+        self.assertEqual(pc("ETHE", "GRAYSCALE ETHEREUM STAKING ETF", "Alternatives", {}), "Crypto")
+        self.assertEqual(pc("VOO", "S&P 500", "US Equity", {}), "US Equity")
+        self.assertEqual(pc("ZZZ", "x", "Unknown", {}), "Unclassified")
+        self.assertEqual(pc("ZZZ", "x", "US Equity", {"ZZZ": "Alternatives"}), "Alternatives")
+
+    def test_account_type_and_bucket(self):
+        self.assertEqual(positions_service.normalize_account_type("Roth IRA"), "Roth IRA")
+        self.assertEqual(positions_service.normalize_account_type("401(k)"), "401k")
+        self.assertEqual(positions_service.normalize_account_type("Something"), "Unknown")
+        self.assertEqual(positions_service.tax_bucket("Traditional IRA"), "Retirement")
+        self.assertEqual(positions_service.tax_bucket("Taxable"), "Taxable")
+        self.assertEqual(positions_service.tax_bucket("Unknown"), "Unknown")
+
+
+class EndToEnd(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Brokerage: 1000 -> 1130 with a 100 deposit on Jan 15 (gain 30).
+        # IRA: 500 -> 520 with no flows (gain 20).
+        write_snapshot("2025-12-31", [
+            ("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 800, 700),
+            ("Brokerage", "Taxable", "MJLXX", "MONEY MARKET", "Cash", 200, 200),
+            ("IRA", "Roth IRA", "VTI", "Total Market", "US Equity", 500, 400),
+        ])
+        write_snapshot("2026-01-31", [
+            ("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 930, 800),
+            ("Brokerage", "Taxable", "MJLXX", "MONEY MARKET", "Cash", 200, 200),
+            ("IRA", "Roth IRA", "VTI", "Total Market", "US Equity", 520, 400),
+        ], flows="2026-01-15,X,Brokerage,,deposit,100,paycheck,f\n2026-01-20,X,Brokerage,,fee,-5,fee,f\n")
+        # Third snapshot has no flows.csv.
+        write_snapshot("2026-02-28", [
+            ("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 950, 800),
+            ("Brokerage", "Taxable", "MJLXX", "MONEY MARKET", "Cash", 200, 200),
+            ("IRA", "Roth IRA", "VTI", "Total Market", "US Equity", 530, 400),
+        ])
+
+    def test_positions_fields_and_filters(self):
+        r = positions_service.get_positions("2026-01-31")
+        self.assertEqual(r["source"], "positions.csv")
+        self.assertEqual(r["totals"]["count"], 3)
+        cash = positions_service.get_positions("2026-01-31", category="Cash")
+        self.assertEqual(cash["totals"]["value"], 200)
+        ret = positions_service.get_positions("2026-01-31", bucket="Retirement")
+        self.assertEqual([x["account"] for x in ret["rows"]], ["IRA"])
+        self.assertEqual(r["rows"][0]["unrealized_gl"], 130)
+
+    def test_ytd_returns_with_flows(self):
+        r = returns_service.get_returns("ytd", end="2026-01-31")
+        self.assertEqual(r["start_snapshot"], "2025-12-31")
+        brok = next(a for a in r["accounts"] if a["account"] == "Brokerage")
+        # gain = 1130 - 1000 - 100 = 30 ; denom = 1000 + 100 * 16/31 ; fee row ignored
+        self.assertAlmostEqual(brok["gain"], 30)
+        self.assertAlmostEqual(brok["return_pct"], 30 / (1000 + 100 * 16 / 31) * 100, places=6)
+        h = r["household"]
+        self.assertAlmostEqual(h["gain"], 50)  # 30 + 20
+        self.assertAlmostEqual(h["net_flows"], 100)
+        self.assertAlmostEqual(h["start_value"] + h["net_flows"] + h["gain"], h["end_value"])
+        self.assertTrue(h["coverage_complete"])
+        self.assertEqual([b["bucket"] for b in r["buckets"]], ["Retirement", "Taxable"])
+
+    def test_missing_flows_file_gives_no_return(self):
+        r = returns_service.get_returns("ytd", end="2026-02-28")
+        self.assertIsNone(r["household"]["return_pct"])
+        self.assertEqual(r["household"]["value_change"], 1680 - 1500)
+        self.assertTrue(any("no flows.csv" in w for w in r["warnings"]))
+
+    def test_partial_coverage_is_flagged(self):
+        d = ROOT / "2026-03-31"
+        write_snapshot("2026-03-31", [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 1000, 800)],
+                       flows="")
+        try:
+            r = returns_service.get_returns("all", end="2026-03-31")
+            self.assertFalse(r["household"]["coverage_complete"])  # IRA dropped in the last period
+            self.assertTrue(any("left out" in w for w in r["warnings"]))
+        finally:
+            for f in d.iterdir():
+                f.unlink()
+            d.rmdir()
+
+    def test_prev_window(self):
+        r = returns_service.get_returns("prev", end="2026-01-31")
+        self.assertEqual(r["start_snapshot"], "2025-12-31")
+
+    def test_ytd_without_baseline_warns(self):
+        r = returns_service.get_returns("ytd", end="2026-02-28")
+        self.assertEqual(r["start_snapshot"], "2025-12-31")  # baseline exists here
+        os.rename(ROOT / "2025-12-31", ROOT / "2025-12-01-hidden")
+        try:
+            r2 = returns_service.get_returns("ytd", end="2026-02-28")
+            self.assertEqual(r2["start_snapshot"], "2026-01-31")
+            self.assertTrue(any("December 31 baseline" in w for w in r2["warnings"]))
+        finally:
+            os.rename(ROOT / "2025-12-01-hidden", ROOT / "2025-12-31")
+
+
+if __name__ == "__main__":
+    unittest.main()
