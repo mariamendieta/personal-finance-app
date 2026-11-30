@@ -162,6 +162,22 @@ class EndToEnd(unittest.TestCase):
                     f.unlink()
                 d.rmdir()
 
+    def test_bucket_comes_from_the_latest_snapshot(self):
+        # The baseline labels the account with an unknown type; the end snapshot says Taxable.
+        names = ["2027-12-31", "2028-04-30"]
+        write_snapshot("2027-12-31", [("Brokerage", "", "VOO", "S&P 500 ETF", "US Equity", 1000, 900)])
+        write_snapshot("2028-04-30", [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 1100, 900)], flows="")
+        try:
+            r = returns_service.get_returns("ytd", end="2028-04-30")
+            self.assertEqual([b["bucket"] for b in r["buckets"]], ["Taxable"])      # no stray Unknown bucket
+            self.assertEqual(r["accounts"][0]["account_type"], "Taxable")
+        finally:
+            for n in names:
+                d = ROOT / n
+                for f in d.iterdir():
+                    f.unlink()
+                d.rmdir()
+
     def test_prev_window(self):
         r = returns_service.get_returns("prev", end="2026-01-31")
         self.assertEqual(r["start_snapshot"], "2025-12-31")

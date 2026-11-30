@@ -168,9 +168,12 @@ def get_returns(window: str = "ytd", end: str | None = None) -> dict:
         entries = []
         for k in sorted(anchor):
             v0, v1 = values[prev][k]["value"], values[cur][k]["value"]
-            entry = {"key": k, "name": values[cur][k]["name"],
-                     "account_type": values[cur][k]["account_type"],
-                     "bucket": values[cur][k]["bucket"], "start": v0, "end": v1}
+            # Name, type and bucket come from the latest snapshot so an account is
+            # grouped the same way in every period (older snapshots may label it differently).
+            latest = values[end][k]
+            entry = {"key": k, "name": latest["name"],
+                     "account_type": latest["account_type"],
+                     "bucket": latest["bucket"], "start": v0, "end": v1}
             if flows is None or days <= 0:
                 entry.update(net_flows=None, gain=None, denom=None)
             else:
