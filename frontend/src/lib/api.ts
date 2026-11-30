@@ -179,6 +179,12 @@ export interface ReturnsResponse {
   warnings: string[];
 }
 
+export interface AccountInstructions {
+  accounts: { name: string; type: string; owner: string; format: string; notes: string }[];
+  investment_accounts: { name: string; type: string; owner: string; notes: string }[];
+  portfolio_files: { label: string; filename: string }[];
+}
+
 export interface Account {
   label: string;
   filePrefix: string;
@@ -293,6 +299,8 @@ export const api = {
 
   getPositions: (snapshot: string) => fetchAPI<PositionsResponse>("/api/positions", { snapshot }),
   getReturns: (window: string, end: string) => fetchAPI<ReturnsResponse>("/api/returns", { window, end }),
+
+  getAccountInstructions: () => fetchAPI<AccountInstructions>("/api/accounts/instructions"),
 
   // Budget
   getBudget: () => fetchAPI<Record<string, number>>("/api/budget/"),

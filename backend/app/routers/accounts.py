@@ -19,6 +19,11 @@ class ToggleAccountRequest(BaseModel):
     hidden: bool
 
 
+@router.get("/instructions")
+def get_instructions():
+    return accounts_service.get_instructions()
+
+
 @router.get("/")
 def get_accounts():
     return accounts_service.get_accounts()

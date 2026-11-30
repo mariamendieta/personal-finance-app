@@ -1,0 +1,74 @@
+{
+  "accounts": [
+    {
+      "name": "Rewards Card",
+      "type": "Credit Card",
+      "owner": "Viviana",
+      "format": "Standard CSV",
+      "notes": "Primary spending card"
+    },
+    {
+      "name": "Travel Card",
+      "type": "Credit Card",
+      "owner": "Michael",
+      "format": "Standard CSV",
+      "notes": "Travel rewards card"
+    },
+    {
+      "name": "Joint Checking",
+      "type": "Checking",
+      "owner": "Joint",
+      "format": "Standard CSV",
+      "notes": "Main checking account"
+    },
+    {
+      "name": "Joint Savings",
+      "type": "Savings",
+      "owner": "Joint",
+      "format": "Standard CSV",
+      "notes": "Savings account"
+    }
+  ],
+  "investment_accounts": [
+    {
+      "name": "Taxable Brokerage",
+      "type": "Taxable",
+      "owner": "Joint",
+      "notes": "Main brokerage account"
+    },
+    {
+      "name": "Roth IRA",
+      "type": "Roth IRA",
+      "owner": "Viviana",
+      "notes": "Retirement account"
+    },
+    {
+      "name": "401k",
+      "type": "401k",
+      "owner": "Michael",
+      "notes": "Employer retirement"
+    }
+  ],
+  "portfolio_files": [
+    {
+      "label": "Joint Brokerage",
+      "filename": "JointBrokerage.csv"
+    },
+    {
+      "label": "Michael's Roth IRA",
+      "filename": "MichaelsRothIRA.csv"
+    },
+    {
+      "label": "Viviana's Roth IRA",
+      "filename": "Vivianas Roth IRA.csv"
+    },
+    {
+      "label": "Michael's 401k",
+      "filename": "Michaels 401k.csv"
+    },
+    {
+      "label": "Viviana's 401k",
+      "filename": "Vivianas 401k.csv"
+    }
+  ]
+}

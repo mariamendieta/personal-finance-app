@@ -3,49 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
-const PROD_ACCOUNTS = [
-  { name: "Aeroplan", type: "Chase Credit Card", owner: "Maria", format: "Chase card CSV", notes: "Export from Chase → Download activity" },
-  { name: "AmazonPrime", type: "Chase Credit Card", owner: "Shared", format: "Chase card CSV", notes: "Export from Chase → Download activity" },
-  { name: "United", type: "Chase Credit Card", owner: "Maria", format: "Chase card CSV", notes: "Export from Chase → Download activity" },
-  { name: "VentureX", type: "Capital One Credit Card", owner: "Maria", format: "Capital One CSV (Debit/Credit columns)", notes: "Export from Capital One → Download transactions" },
-  { name: "VentureOne", type: "Capital One Credit Card", owner: "Scott", format: "Capital One CSV (Debit/Credit columns)", notes: "Export from Capital One → Download transactions" },
-  { name: "Alaska", type: "BoA Credit Card", owner: "Maria", format: "BoA card CSV (Posted Date, Payee, Amount)", notes: "Export from Bank of America → Download transactions" },
-  { name: "CashRewards-Scott", type: "BoA Credit Card", owner: "Scott", format: "BoA card CSV (Posted Date, Payee, Amount)", notes: "Files named with _2382 suffix" },
-  { name: "Alaska-Scott", type: "BoA Credit Card", owner: "Scott", format: "BoA card CSV (Posted Date, Payee, Amount)", notes: "Files named with _3728 suffix" },
-  { name: "CitiAAdvantage", type: "Citi Credit Card", owner: "Scott", format: "Citi CSV (Status, Date, Description, Debit, Credit)", notes: "Export from Citi → Download transactions" },
-  { name: "Barclays", type: "Barclays Credit Card", owner: "Scott", format: "Barclays CSV (has header section before data)", notes: "Export from Barclays → Download activity" },
-  { name: "SoFi-JointChecking", type: "Checking", owner: "Joint", format: "SoFi CSV (Date, Description, Amount)", notes: "Export from SoFi → Download transactions" },
-  { name: "SoFi-JointSavings", type: "Savings", owner: "Joint", format: "SoFi CSV (Date, Description, Amount)", notes: "Export from SoFi → Download transactions" },
-  { name: "BoA-Checking", type: "Checking", owner: "Joint", format: "BoA bank CSV (has summary header)", notes: "Export from Bank of America → Download transactions" },
-  { name: "BoA-Savings", type: "Savings", owner: "Joint", format: "BoA bank CSV (has summary header)", notes: "Export from Bank of America → Download transactions" },
-  { name: "Chase-Checking", type: "Checking", owner: "Joint", format: "Chase checking CSV (82-column format)", notes: "Export from Chase → Download activity" },
-];
-
-const DEMO_ACCOUNTS = [
-  { name: "Rewards Card", type: "Credit Card", owner: "Viviana", format: "Standard CSV", notes: "Primary spending card" },
-  { name: "Travel Card", type: "Credit Card", owner: "Michael", format: "Standard CSV", notes: "Travel rewards card" },
-  { name: "Joint Checking", type: "Checking", owner: "Joint", format: "Standard CSV", notes: "Main checking account" },
-  { name: "Joint Savings", type: "Savings", owner: "Joint", format: "Standard CSV", notes: "Savings account" },
-];
-
-const PROD_INVESTMENT_ACCOUNTS = [
-  { name: "ChaseTaxableBrokerage", type: "Taxable Brokerage", owner: "Joint", notes: "Chase taxable investment account" },
-  { name: "ChaseParametric", type: "Taxable Brokerage", owner: "Joint", notes: "Chase Parametric direct indexing (~301 individual stocks)" },
-  { name: "ScottsRothIRA_Chase", type: "Roth IRA", owner: "Scott", notes: "Scott's Roth IRA at Chase" },
-  { name: "ScottsTraditionalIRA", type: "Traditional IRA", owner: "Scott", notes: "Scott's Traditional IRA" },
-  { name: "SOFI_Joint", type: "Taxable Brokerage", owner: "Joint", notes: "SoFi managed portfolio" },
-  { name: "SOFI_SelfDirected", type: "Taxable Brokerage", owner: "Joint", notes: "SoFi self-directed brokerage" },
-  { name: "Marias Roth IRA", type: "Roth IRA", owner: "Maria", notes: "Maria's Roth IRA" },
-  { name: "Maria Carbon Direct 401k", type: "401k", owner: "Maria", notes: "Empower (current employer)" },
-  { name: "Maria Accrue LevelTen 401k", type: "401k", owner: "Maria", notes: "Vanguard (prior employer)" },
-];
-
-const DEMO_INVESTMENT_ACCOUNTS = [
-  { name: "Taxable Brokerage", type: "Taxable", owner: "Joint", notes: "Main brokerage account" },
-  { name: "Roth IRA", type: "Roth IRA", owner: "Viviana", notes: "Retirement account" },
-  { name: "401k", type: "401k", owner: "Michael", notes: "Employer retirement" },
-];
-
 export default function InstructionsPage() {
   const { data: config } = useQuery({
     queryKey: ["config"],
@@ -53,8 +10,13 @@ export default function InstructionsPage() {
   });
   const familyName = config?.family_name || "Woffieta Family";
   const isDemo = config?.is_demo ?? false;
-  const accounts = isDemo ? DEMO_ACCOUNTS : PROD_ACCOUNTS;
-  const investmentAccounts = isDemo ? DEMO_INVESTMENT_ACCOUNTS : PROD_INVESTMENT_ACCOUNTS;
+  // Account lists come from the data directory (private), not from this repo.
+  const { data: instructions } = useQuery({
+    queryKey: ["account-instructions"],
+    queryFn: api.getAccountInstructions,
+  });
+  const accounts = instructions?.accounts ?? [];
+  const investmentAccounts = instructions?.investment_accounts ?? [];
 
   return (
     <div>
@@ -201,7 +163,7 @@ export default function InstructionsPage() {
             <span className="flex-shrink-0 w-7 h-7 rounded-full bg-azul text-white text-sm font-bold flex items-center justify-center">1</span>
             <div>
               <p className="font-semibold text-warm-charcoal">Export positions from each brokerage/401k</p>
-              <p className="text-sm text-stone mt-1">Log into Chase, SoFi, Empower, Vanguard, etc. and download current holdings CSVs. See the Investment Accounts table below.</p>
+              <p className="text-sm text-stone mt-1">Log into each of your investment institutions and download current holdings CSVs. See the Investment Accounts table below.</p>
             </div>
           </div>
           <div className="flex gap-3">

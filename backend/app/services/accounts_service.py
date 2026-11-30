@@ -5,23 +5,9 @@ from ..config import DATA_DIR, IS_DEMO
 
 ACCOUNTS_FILE = DATA_DIR / "accounts.json"
 
-PRODUCTION_ACCOUNTS = {
-    "credit_cards": [
-        {"label": "Aeroplan (Chase)", "filePrefix": "Aeroplan", "hidden": False},
-        {"label": "AmazonPrime (Chase)", "filePrefix": "AmazonPrime", "hidden": False},
-        {"label": "United (Chase)", "filePrefix": "United", "hidden": False},
-        {"label": "VentureX (Capital One)", "filePrefix": "VentureX", "hidden": False},
-        {"label": "VentureOne (Capital One)", "filePrefix": "VentureOne", "hidden": False},
-        {"label": "Alaska (BofA)", "filePrefix": "Alaska", "hidden": False},
-    ],
-    "bank_accounts": [
-        {"label": "SoFi Joint Checking", "filePrefix": "SOFI-JointChecking", "hidden": False},
-        {"label": "SoFi Joint Savings", "filePrefix": "SOFI-JointSavings", "hidden": False},
-        {"label": "BoA Checking", "filePrefix": "BoA-Checking", "hidden": False},
-        {"label": "BoA Savings", "filePrefix": "BoA-Savings", "hidden": False},
-        {"label": "Chase Checking", "filePrefix": "Chase-Checking", "hidden": False},
-    ],
-}
+# Real account lists are private and live in the data directory (accounts.json,
+# account_instructions.json), never in this public repo.
+PRODUCTION_ACCOUNTS = {"credit_cards": [], "bank_accounts": []}
 
 DEMO_ACCOUNTS = {
     "credit_cards": [
@@ -84,3 +70,22 @@ def toggle_account(account_type: str, file_prefix: str, hidden: bool) -> dict:
                 break
         _save(data)
     return data
+
+
+INSTRUCTIONS_FILE = DATA_DIR / "account_instructions.json"
+
+
+def get_instructions() -> dict:
+    """Account lists shown on the Instructions page and the investment upload form.
+
+    Read from account_instructions.json in the data directory, so household
+    account names never live in this public repo. Missing file means empty lists.
+    """
+    empty = {"accounts": [], "investment_accounts": [], "portfolio_files": []}
+    if not INSTRUCTIONS_FILE.exists():
+        return empty
+    try:
+        data = json.loads(INSTRUCTIONS_FILE.read_text())
+    except (OSError, ValueError):
+        return empty
+    return {k: data.get(k, []) for k in empty}

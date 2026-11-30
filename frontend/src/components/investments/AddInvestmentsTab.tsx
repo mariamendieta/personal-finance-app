@@ -1,23 +1,19 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import PipelineRunner from "@/components/upload/PipelineRunner";
-
-const PORTFOLIO_FILES = [
-  { label: "Chase Taxable Brokerage", filename: "ChaseTaxableBrokerage.csv" },
-  { label: "Chase Parametric", filename: "ChaseParametric.csv" },
-  { label: "Scott's Roth IRA (Chase)", filename: "ScottsRothIRA_Chase.csv" },
-  { label: "Scott's Traditional IRA", filename: "ScottsTraditionalIRA.csv" },
-  { label: "SoFi Joint", filename: "SOFI_Joint.csv" },
-  { label: "SoFi Self-Directed", filename: "SOFI_SelfDirected.csv" },
-  { label: "Maria's Roth IRA", filename: "Marias Roth IRA.csv" },
-  { label: "Maria Carbon Direct 401k", filename: "Maria Carbon Direct 401k.csv" },
-  { label: "Maria Accrue LevelTen 401k", filename: "Maria Accrue LevelTen 401k.csv" },
-];
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function AddInvestmentsTab() {
+  // Upload slots come from the data directory (private), not from this repo.
+  const { data: instructions } = useQuery({
+    queryKey: ["account-instructions"],
+    queryFn: api.getAccountInstructions,
+  });
+  const portfolioFiles = instructions?.portfolio_files ?? [];
   const today = new Date().toISOString().split("T")[0];
   const [snapshotDate, setSnapshotDate] = useState(today);
   const [files, setFiles] = useState<Map<string, File>>(new Map());
@@ -75,7 +71,7 @@ export default function AddInvestmentsTab() {
       <hr className="border-cool-gray mb-6" />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-x-8 gap-y-3 mb-8">
-        {PORTFOLIO_FILES.map(({ label, filename }) => (
+        {portfolioFiles.map(({ label, filename }) => (
           <div key={filename} className="flex items-center gap-3">
             <label className="text-sm text-stone w-44 shrink-0">{label}</label>
             <input
