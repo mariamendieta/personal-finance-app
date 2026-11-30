@@ -16,12 +16,15 @@ import CoverageTab from "@/components/cashflow/CoverageTab";
 
 const ytdMonths = new Date().getMonth() || 1; // Completed months this year (Mar=2: Jan+Feb, Jan defaults to 1)
 
+const ALL_MONTHS = 60; // backend caps "months" at 60; data history starts well within that
+
 const PERIOD_OPTIONS = [
   { label: "YTD", value: ytdMonths, key: "ytd" },
   { label: "Last month", value: 1, key: "1m" },
   { label: "Last 3 months", value: 3, key: "3m" },
   { label: "Last 6 months", value: 6, key: "6m" },
   { label: "Last 12 months", value: 12, key: "12m" },
+  { label: "All", value: ALL_MONTHS, key: "all" },
 ];
 
 export default function CashFlowPage() {
