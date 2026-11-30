@@ -4,12 +4,24 @@ import type { PortfolioComparison } from "@/lib/api";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import MetricCard from "@/components/layout/MetricCard";
 
+export function coverageText(data: PortfolioComparison): string {
+  const c = data.coverage;
+  if (c.complete) return `Compared all ${c.accounts_compared} accounts, which appear in both snapshots.`;
+  const parts = [`Like for like: ${c.accounts_compared} accounts present in both snapshots.`];
+  if (c.only_in_current.length) parts.push(`Only in ${data.current_snapshot}: ${c.only_in_current.join(", ")}.`);
+  if (c.only_in_previous.length) parts.push(`Only in ${data.previous_snapshot}: ${c.only_in_previous.join(", ")}.`);
+  return parts.join(" ");
+}
+
 export default function SnapshotComparison({ data }: { data: PortfolioComparison }) {
   return (
     <div>
       <h2 className="font-[Lora,serif] text-xl text-warm-charcoal mb-4">
         Portfolio Changes Over Time
       </h2>
+      <p className="text-sm text-stone mb-4">
+        {coverageText(data)} Changes include deposits and withdrawals; see the Returns tab for performance.
+      </p>
 
       <div className="grid grid-cols-3 gap-6 mb-6">
         <MetricCard label={`Value (${data.previous_snapshot})`} value={formatCurrency(data.previous_total)} />

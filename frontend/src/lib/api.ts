@@ -123,6 +123,17 @@ export interface PortfolioComparison {
   change: number;
   pct_change: number;
   by_asset_class: ComparisonAssetClass[];
+  // Totals above cover only accounts present in both snapshots.
+  coverage: {
+    accounts_compared: number;
+    accounts_current: number;
+    accounts_previous: number;
+    complete: boolean;
+    all_current_total: number;
+    all_previous_total: number;
+    only_in_current: string[];
+    only_in_previous: string[];
+  };
 }
 
 export interface PositionRow {

@@ -96,6 +96,12 @@ export default function InvestmentsPage() {
 
   const accountCount = accounts?.length || 0;
 
+  // One-line note for the comparison cards: how many accounts the change covers.
+  const shortCoverage = (c: { coverage: { accounts_compared: number; accounts_current: number; complete: boolean } }) =>
+    c.coverage.complete
+      ? `All ${c.coverage.accounts_compared} accounts · includes deposits`
+      : `Like for like: ${c.coverage.accounts_compared} of ${c.coverage.accounts_current} accounts · includes deposits`;
+
   const familyName = config?.family_name || "Woffieta Family";
 
   const snapshotPicker = (
@@ -154,6 +160,7 @@ export default function InvestmentsPage() {
                       ? `${formatCurrency(priorComparison.change, 2)} (${priorComparison.pct_change >= 0 ? "+" : ""}${priorComparison.pct_change.toFixed(2)}%)`
                       : "—"}
                     accent={priorComparison && priorComparison.change >= 0 ? "verde" : "coral"}
+                    note={priorComparison ? shortCoverage(priorComparison) : undefined}
                   />
                   <MetricCard
                     label={priorMonthSnapshot ? `Prior Month Change (${priorMonthSnapshot})` : "Prior Month Change"}
@@ -161,6 +168,7 @@ export default function InvestmentsPage() {
                       ? `${formatCurrency(priorMonthComparison.change, 2)} (${priorMonthComparison.pct_change >= 0 ? "+" : ""}${priorMonthComparison.pct_change.toFixed(2)}%)`
                       : "—"}
                     accent={priorMonthComparison && priorMonthComparison.change >= 0 ? "verde" : "coral"}
+                    note={priorMonthComparison ? shortCoverage(priorMonthComparison) : undefined}
                   />
                   <MetricCard
                     label={ytdSnapshot ? `YTD (from ${ytdSnapshot})` : "YTD"}
@@ -168,6 +176,7 @@ export default function InvestmentsPage() {
                       ? `${formatCurrency(ytdComparison.change, 2)} (${ytdComparison.pct_change >= 0 ? "+" : ""}${ytdComparison.pct_change.toFixed(2)}%)`
                       : "—"}
                     accent={ytdComparison && ytdComparison.change >= 0 ? "verde" : "coral"}
+                    note={ytdComparison ? shortCoverage(ytdComparison) : undefined}
                   />
                 </div>
               )}

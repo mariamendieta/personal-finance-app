@@ -183,10 +183,25 @@ class DashboardsShareOneSource(unittest.TestCase):
         names = {a["asset_class"] for a in portfolio_service.get_asset_allocation(self.SNAP)}
         self.assertEqual(names, {"US Equity", "Cash", "Unclassified"})
 
-    def test_comparison_by_category(self):
+    def test_comparison_is_like_for_like(self):
+        # 2026-01-31 only has "Brokerage" (1050); 2026-02-28 also has IRA and a combined export.
         comp = portfolio_service.get_comparison(self.SNAP, "2026-01-31")
-        self.assertEqual(comp["current_total"] - comp["previous_total"], comp["change"])
+        cov = comp["coverage"]
+        self.assertEqual(comp["previous_total"], 1050)
+        self.assertEqual(comp["current_total"], 1150)          # Brokerage only, not the 2,680 total
+        self.assertEqual(comp["change"], 100)
+        self.assertEqual(cov["accounts_compared"], 1)
+        self.assertFalse(cov["complete"])
+        self.assertEqual(cov["all_current_total"], 2680)
+        self.assertEqual(sorted(cov["only_in_current"]), ["Combined export", "IRA"])
+        self.assertEqual(cov["only_in_previous"], [])
+        self.assertEqual(sum(c["change"] for c in comp["by_asset_class"]), comp["change"])
         self.assertIn("Cash", {c["asset_class"] for c in comp["by_asset_class"]})
+
+    def test_comparison_complete_when_same_accounts(self):
+        comp = portfolio_service.get_comparison(self.SNAP, self.SNAP)
+        self.assertTrue(comp["coverage"]["complete"])
+        self.assertEqual(comp["change"], 0)
 
 
 if __name__ == "__main__":

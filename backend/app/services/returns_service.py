@@ -20,7 +20,6 @@ at household level and weights stay correct.
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import date
 
@@ -28,6 +27,7 @@ import pandas as pd
 
 from ..config import DATA_DIR, PORTFOLIO_ROOT
 from . import holdings_loader, positions_service
+from .account_matching import account_values as _account_values, aliases as _aliases, key as _key
 
 # Flow types that are NOT money moving in or out of the account.
 NON_FLOW_TYPES = {"fee", "fees", "dividend", "interest", "reinvest", "reinvestment"}
@@ -60,42 +60,6 @@ def chain(returns: list[float]) -> float:
 
 def _to_date(snapshot: str) -> date:
     return date.fromisoformat(snapshot[:10])
-
-
-def _normalize(name: str) -> str:
-    return re.sub(r"\s+", " ", str(name).strip().lower())
-
-
-def _aliases() -> dict[str, str]:
-    """Optional account renames across snapshots: {"old name": "new name"}."""
-    path = DATA_DIR / "account_aliases.json"
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return {}
-    return {_normalize(k): _normalize(v) for k, v in data.items()}
-
-
-def _key(name: str, aliases: dict[str, str]) -> str:
-    n = _normalize(name)
-    return aliases.get(n, n)
-
-
-def _account_values(snapshot: str, aliases: dict[str, str]) -> dict[str, dict]:
-    df = positions_service.load_positions(snapshot)
-    out: dict[str, dict] = {}
-    if df.empty:
-        return out
-    for account, grp in df.groupby("account"):
-        out[_key(account, aliases)] = {
-            "name": account,
-            "account_type": grp["account_type"].iloc[0],
-            "bucket": grp["tax_bucket"].iloc[0],
-            "value": float(grp["value"].sum()),
-        }
-    return out
 
 
 def _load_flows(snapshot: str, start: date, end: date, aliases: dict[str, str]):

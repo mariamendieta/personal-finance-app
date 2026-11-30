@@ -9,6 +9,7 @@ their own "Unknown" bucket rather than being counted as Taxable.
 
 import pandas as pd
 
+from . import account_matching
 from .holdings_loader import get_snapshots, invalidate_cache, load_holdings  # noqa: F401 (re-exported)
 from .positions_service import load_positions
 
@@ -105,11 +106,30 @@ def get_retirement_vs_taxable(snapshot_name: str) -> dict:
 
 
 def get_comparison(current: str, previous: str) -> dict:
-    cur = load_positions(current)
-    old = load_positions(previous)
+    """Change between two snapshots, like for like.
 
-    if cur.empty or old.empty:
+    Only accounts present in both snapshots are compared (matched with the same
+    rule the Returns view uses, including ``account_aliases.json``). Snapshots
+    often cover different accounts, and adding up everything in each would
+    report a new account as growth. The response says how many accounts were
+    compared and lists what was left out. The change is a change in value, so
+    it includes deposits and withdrawals; see the Returns tab for performance.
+    """
+    cur_all = load_positions(current)
+    old_all = load_positions(previous)
+
+    if cur_all.empty or old_all.empty:
         return {"error": "One or both snapshots have no data"}
+
+    names = account_matching.aliases()
+    cur_all = cur_all.assign(_key=cur_all["account"].map(lambda a: account_matching.key(a, names)))
+    old_all = old_all.assign(_key=old_all["account"].map(lambda a: account_matching.key(a, names)))
+    common = set(cur_all["_key"]) & set(old_all["_key"])
+    cur = cur_all[cur_all["_key"].isin(common)]
+    old = old_all[old_all["_key"].isin(common)]
+
+    def account_names(df: pd.DataFrame, keys) -> list[str]:
+        return sorted(df.loc[df["_key"].isin(keys), "account"].unique())
 
     cur_total = float(cur["value"].sum())
     old_total = float(old["value"].sum())
@@ -134,12 +154,24 @@ def get_comparison(current: str, previous: str) -> dict:
         for ac, row in comp.iterrows()
     ]
 
+    cur_keys, old_keys = set(cur_all["_key"]), set(old_all["_key"])
     return {
         "current_snapshot": current,
         "previous_snapshot": previous,
+        # Like-for-like totals (accounts in both snapshots only).
         "current_total": cur_total,
         "previous_total": old_total,
         "change": change,
         "pct_change": pct_change,
         "by_asset_class": by_asset_class,
+        "coverage": {
+            "accounts_compared": len(common),
+            "accounts_current": len(cur_keys),
+            "accounts_previous": len(old_keys),
+            "complete": cur_keys == old_keys,
+            "all_current_total": float(cur_all["value"].sum()),
+            "all_previous_total": float(old_all["value"].sum()),
+            "only_in_current": account_names(cur_all, cur_keys - old_keys),
+            "only_in_previous": account_names(old_all, old_keys - cur_keys),
+        },
     }
