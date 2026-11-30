@@ -164,6 +164,8 @@ def get_chat_response(messages: list[dict]) -> str:
                 "",
                 f"- **Retirement**: {_fmt(ret_tax['retirement_total'])}",
                 f"- **Taxable**: {_fmt(ret_tax['taxable_total'])}",
+                *([f"- **Unknown account type**: {_fmt(ret_tax['unknown_total'])} (can't be tagged retirement or taxable)"]
+                  if ret_tax.get("unknown_total") else []),
                 f"- **Total**: {_fmt(ret_tax['total'])}",
                 "",
                 "**By Asset Class:**",

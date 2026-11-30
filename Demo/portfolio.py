@@ -335,8 +335,86 @@ def parse_401k_vanguard(filepath: Path, account_name: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# ── Granular positions.csv (the same file the app reads) ──────────────────
+# positions.csv is the single source for every view. When a snapshot has one,
+# it is used instead of the per-account files below. The category rules mirror
+# backend/app/services/positions_service.py in the app repo (keep in sync).
+CASH_TICKERS = {"CASH", "SPAXX", "FDRXX", "FZFXX", "VMFXX", "SWVXX", "SNVXX", "MJLXX",
+                "QAJDS", "QCERQ", "USD"}
+CRYPTO_TICKERS = {"BTC", "ETH", "USDC", "IBIT", "FBTC", "GBTC", "BITO", "ETHA", "ETHE",
+                  "FETH", "ARKB", "BITB"}
+CATEGORY_BY_ASSET_CLASS = {
+    "cash": "Cash", "fixed income": "Fixed Income", "international fixed income": "Fixed Income",
+    "us equity": "US Equity", "international equity": "International Equity",
+    "real estate": "Real Estate", "crypto": "Crypto", "alternatives": "Alternatives",
+    "commodities (gold)": "Alternatives", "unknown": "Unclassified", "": "Unclassified",
+}
+
+
+def position_category(ticker, description, asset_class) -> str:
+    t = str(ticker or "").strip().upper()
+    desc = str(description or "").upper()
+    if t in CASH_TICKERS or "MONEY MARKET" in desc or "DEPOSIT SWEEP" in desc:
+        return "Cash"
+    if t in CRYPTO_TICKERS or "ETHEREUM" in desc or "BITCOIN" in desc:
+        return "Crypto"
+    return CATEGORY_BY_ASSET_CLASS.get(str(asset_class or "").strip().lower(), "Other")
+
+
+def normalize_account_type(raw) -> str:
+    t = re.sub(r"[^a-z0-9 ]", "", str(raw or "").lower()).strip()
+    return {"taxable": "Taxable", "brokerage": "Taxable", "individual": "Taxable", "joint": "Taxable",
+            "roth ira": "Roth IRA", "roth": "Roth IRA",
+            "traditional ira": "Traditional IRA", "trad ira": "Traditional IRA",
+            "rollover ira": "Traditional IRA", "ira": "Traditional IRA",
+            "401k": "401k", "401 k": "401k"}.get(t, "Unknown")
+
+
+def find_positions_csv():
+    """positions.csv in the current data folder or its snapshot folder."""
+    for base in (DATA_DIR, DATA_DIR.parent):
+        path = base / "positions.csv"
+        if path.exists():
+            return path
+    return None
+
+
+def load_positions_csv(path: Path) -> pd.DataFrame:
+    raw = pd.read_csv(path, dtype=str, keep_default_na=False)
+
+    def num(col):
+        s = raw[col] if col in raw.columns else pd.Series("", index=raw.index)
+        return pd.to_numeric(s.astype(str).str.replace(r"[$,\s]", "", regex=True), errors="coerce")
+
+    value = num("value")
+    cost_basis = num("cost_basis")
+    has_cost = cost_basis.notna()
+    gl = (value - cost_basis).where(has_cost, 0.0)
+    df = pd.DataFrame({
+        "account": raw["account"].str.strip(),
+        "account_type": [normalize_account_type(t) for t in raw.get("account_type", pd.Series("", index=raw.index))],
+        "ticker": raw.get("ticker", ""),
+        "description": raw.get("description", ""),
+        "asset_class": [position_category(t, d, a) for t, d, a in zip(
+            raw.get("ticker", ""), raw.get("description", ""), raw.get("asset_class", ""))],
+        "quantity": num("quantity"),
+        "price": num("price"),
+        "value": value,
+        "cost": cost_basis.fillna(0.0),
+        "unrealized_gl": gl,
+        "unrealized_gl_pct": (gl / cost_basis).where(has_cost & (cost_basis > 0), 0.0),
+    })
+    return df
+
+
 def load_all_holdings() -> pd.DataFrame:
     """Load and normalize all holdings from all account files."""
+    positions_path = find_positions_csv()
+    if positions_path is not None:
+        df = load_positions_csv(positions_path)
+        print(f"  Loaded positions.csv: {len(df)} positions, ${df['value'].sum():,.2f}")
+        return df
+
     frames = []
 
     # Chase 82-column format files
@@ -554,14 +632,20 @@ def generate_report(holdings: pd.DataFrame):
     # Group account types into Retirement and Taxable
     retirement_types = {"401k", "Roth IRA", "Traditional IRA"}
     holdings["tax_bucket"] = holdings["account_type"].apply(
-        lambda t: "Retirement" if t in retirement_types else "Taxable"
+        lambda t: "Retirement" if t in retirement_types else ("Taxable" if t == "Taxable" else "Unknown")
     )
     buckets = ["Retirement", "Taxable"]
+    if (holdings["tax_bucket"] == "Unknown").any():
+        buckets.append("Unknown")  # accounts of unknown type are not counted as Taxable
 
     # Compute bucket totals for percentage columns
     bucket_totals = {b: holdings[holdings["tax_bucket"] == b]["value"].sum() for b in buckets}
 
-    headers = ["Asset Class", "Retirement", "% of Retirement", "Taxable", "% of Taxable", "Total", "% of Portfolio"]
+    headers = ["Asset Class"]
+    for b in buckets:
+        headers += ["Unknown type" if b == "Unknown" else b, f"% of {b}"]
+    headers += ["Total", "% of Portfolio"]
+    total_col = 2 + 2 * len(buckets)  # column of the row total; % of portfolio follows
     write_header(ws, headers, row)
     row += 1
 
@@ -575,8 +659,8 @@ def generate_report(holdings: pd.DataFrame):
             ws.cell(row=row, column=col_val, value=val).number_format = MONEY_FMT
             ws.cell(row=row, column=col_pct, value=val / bucket_totals[bucket] if bucket_totals[bucket] else 0).number_format = PCT_FMT
             ac_total += val
-        ws.cell(row=row, column=6, value=ac_total).number_format = MONEY_FMT
-        ws.cell(row=row, column=7, value=ac_total / total_portfolio).number_format = PCT_FMT
+        ws.cell(row=row, column=total_col, value=ac_total).number_format = MONEY_FMT
+        ws.cell(row=row, column=total_col + 1, value=ac_total / total_portfolio).number_format = PCT_FMT
 
     for ac in asset_order:
         if ac not in asset_summary.index:
@@ -590,15 +674,15 @@ def generate_report(holdings: pd.DataFrame):
             row += 1
 
     # Total row
-    for col in range(1, 8):
+    for col in range(1, total_col + 2):
         ws.cell(row=row, column=col).font = TOTAL_FONT
         ws.cell(row=row, column=col).fill = TOTAL_FILL
     ws.cell(row=row, column=1, value="TOTAL")
     for bi, bucket in enumerate(buckets):
         ws.cell(row=row, column=2 + bi * 2, value=bucket_totals[bucket]).number_format = MONEY_FMT
         ws.cell(row=row, column=3 + bi * 2, value=1.0).number_format = PCT_FMT
-    ws.cell(row=row, column=6, value=total_portfolio).number_format = MONEY_FMT
-    ws.cell(row=row, column=7, value=1.0).number_format = PCT_FMT
+    ws.cell(row=row, column=total_col, value=total_portfolio).number_format = MONEY_FMT
+    ws.cell(row=row, column=total_col + 1, value=1.0).number_format = PCT_FMT
 
     # Clean up temp column
     holdings.drop(columns=["tax_bucket"], inplace=True)

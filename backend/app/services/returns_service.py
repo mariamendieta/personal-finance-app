@@ -27,7 +27,7 @@ from datetime import date
 import pandas as pd
 
 from ..config import DATA_DIR, PORTFOLIO_ROOT
-from . import portfolio_service, positions_service
+from . import holdings_loader, positions_service
 
 # Flow types that are NOT money moving in or out of the account.
 NON_FLOW_TYPES = {"fee", "fees", "dividend", "interest", "reinvest", "reinvestment"}
@@ -157,7 +157,7 @@ def _empty(window: str, end: str, warnings: list[str]) -> dict:
 
 
 def get_returns(window: str = "ytd", end: str | None = None) -> dict:
-    snaps = sorted(portfolio_service.get_snapshots())
+    snaps = sorted(holdings_loader.get_snapshots())
     if not snaps:
         return _empty(window, end or "", ["No snapshots found."])
     end = end or snaps[-1]

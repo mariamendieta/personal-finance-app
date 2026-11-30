@@ -1,79 +1,49 @@
-"""Portfolio data service — wraps existing portfolio.py logic."""
+"""Dashboard calculations for the Investments page.
 
-import importlib.util
-import types
-from functools import lru_cache
+Every number here is derived from ``positions_service.load_positions``, the
+same granular source the Positions and Returns tabs use, so the views cannot
+disagree. The ``asset_class`` keys in the responses hold position categories
+(Cash, Fixed Income, US Equity, ...), and accounts of unknown type are kept in
+their own "Unknown" bucket rather than being counted as Taxable.
+"""
 
 import pandas as pd
 
-from ..config import DATA_DIR, PORTFOLIO_ROOT
+from .holdings_loader import get_snapshots, invalidate_cache, load_holdings  # noqa: F401 (re-exported)
+from .positions_service import load_positions
 
-RETIREMENT_TYPES = {"401k", "Roth IRA", "Traditional IRA"}
-
-
-def _load_portfolio_module():
-    """Import the portfolio.py module from the data directory."""
-    module_path = DATA_DIR / "portfolio.py"
-    spec = importlib.util.spec_from_file_location("portfolio", str(module_path))
-    mod = types.ModuleType("portfolio")
-    mod.__file__ = str(module_path)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def get_snapshots() -> list[str]:
-    if not PORTFOLIO_ROOT.exists():
-        return []
-    return sorted(
-        [d.name for d in PORTFOLIO_ROOT.iterdir()
-         if d.is_dir() and d.name[:4].isdigit()],
-        reverse=True,
-    )
-
-
-@lru_cache(maxsize=16)  # returns view loads every snapshot, so keep them all cached
-def load_holdings(snapshot_name: str) -> pd.DataFrame:
-    mod = _load_portfolio_module()
-    snapshot_dir = PORTFOLIO_ROOT / snapshot_name
-    inv_dir = snapshot_dir / "Investments&Balances"
-    mod.DATA_DIR = inv_dir if inv_dir.exists() else snapshot_dir
-    return mod.load_all_holdings()
-
-
-def invalidate_cache():
-    load_holdings.cache_clear()
+BUCKETS = ["Retirement", "Taxable", "Unknown"]
 
 
 def get_summary(snapshot_name: str) -> dict:
-    holdings = load_holdings(snapshot_name)
-    if holdings.empty:
+    df = load_positions(snapshot_name)
+    if df.empty:
         return {"total_value": 0, "snapshot": snapshot_name}
-    total = float(holdings["value"].sum())
-    return {"total_value": total, "snapshot": snapshot_name}
+    return {"total_value": float(df["value"].sum()), "snapshot": snapshot_name}
 
 
 def get_asset_allocation(snapshot_name: str) -> list[dict]:
-    holdings = load_holdings(snapshot_name)
-    if holdings.empty:
+    df = load_positions(snapshot_name)
+    if df.empty:
         return []
-    total = holdings["value"].sum()
-    ac = holdings.groupby("asset_class")["value"].sum().sort_values(ascending=False)
+    total = df["value"].sum()
+    by_cat = df.groupby("position_category")["value"].sum().sort_values(ascending=False)
     return [
         {
             "asset_class": name,
             "value": float(val),
             "percent": round(float(val) / total * 100, 1) if total else 0,
         }
-        for name, val in ac.items()
+        for name, val in by_cat.items()
     ]
 
 
 def get_by_account(snapshot_name: str) -> list[dict]:
-    holdings = load_holdings(snapshot_name)
-    if holdings.empty:
+    df = load_positions(snapshot_name)
+    if df.empty:
         return []
-    total = holdings["value"].sum()
-    acct = holdings.groupby(["account", "account_type"]).agg(
+    total = df["value"].sum()
+    acct = df.groupby(["account", "account_type"]).agg(
         value=("value", "sum"),
         cost=("cost", "sum"),
         unrealized_gl=("unrealized_gl", "sum"),
@@ -93,59 +63,61 @@ def get_by_account(snapshot_name: str) -> list[dict]:
 
 
 def get_retirement_vs_taxable(snapshot_name: str) -> dict:
-    holdings = load_holdings(snapshot_name)
-    if holdings.empty:
-        return {"rows": [], "retirement_total": 0, "taxable_total": 0, "total": 0}
+    df = load_positions(snapshot_name)
+    empty = {"rows": [], "retirement_total": 0, "taxable_total": 0, "unknown_total": 0, "total": 0}
+    if df.empty:
+        return empty
 
-    total = holdings["value"].sum()
-    h = holdings.copy()
-    h["tax_bucket"] = h["account_type"].apply(
-        lambda t: "Retirement" if t in RETIREMENT_TYPES else "Taxable"
-    )
-    pivot = h.groupby(["asset_class", "tax_bucket"])["value"].sum().unstack(fill_value=0)
-    for col in ["Retirement", "Taxable"]:
+    total = df["value"].sum()
+    pivot = df.groupby(["position_category", "tax_bucket"])["value"].sum().unstack(fill_value=0)
+    for col in BUCKETS:
         if col not in pivot.columns:
             pivot[col] = 0
-    pivot["Total"] = pivot["Retirement"] + pivot["Taxable"]
+    pivot["Total"] = pivot[BUCKETS].sum(axis=1)
     pivot = pivot.sort_values("Total", ascending=False)
 
-    ret_total = float(pivot["Retirement"].sum())
-    tax_total = float(pivot["Taxable"].sum())
+    totals = {b: float(pivot[b].sum()) for b in BUCKETS}
+
+    def pct(part: float, whole: float) -> float:
+        return round(part / whole * 100, 1) if whole else 0
 
     rows = []
-    for ac, row in pivot.iterrows():
+    for category, row in pivot.iterrows():
         rows.append({
-            "asset_class": ac,
+            "asset_class": category,
             "retirement": float(row["Retirement"]),
-            "pct_retirement": round(float(row["Retirement"]) / ret_total * 100, 1) if ret_total else 0,
+            "pct_retirement": pct(float(row["Retirement"]), totals["Retirement"]),
             "taxable": float(row["Taxable"]),
-            "pct_taxable": round(float(row["Taxable"]) / tax_total * 100, 1) if tax_total else 0,
+            "pct_taxable": pct(float(row["Taxable"]), totals["Taxable"]),
+            "unknown": float(row["Unknown"]),
+            "pct_unknown": pct(float(row["Unknown"]), totals["Unknown"]),
             "total": float(row["Total"]),
-            "pct_portfolio": round(float(row["Total"]) / total * 100, 1) if total else 0,
+            "pct_portfolio": pct(float(row["Total"]), float(total)),
         })
 
     return {
         "rows": rows,
-        "retirement_total": ret_total,
-        "taxable_total": tax_total,
+        "retirement_total": totals["Retirement"],
+        "taxable_total": totals["Taxable"],
+        "unknown_total": totals["Unknown"],
         "total": float(total),
     }
 
 
 def get_comparison(current: str, previous: str) -> dict:
-    cur_holdings = load_holdings(current)
-    old_holdings = load_holdings(previous)
+    cur = load_positions(current)
+    old = load_positions(previous)
 
-    if cur_holdings.empty or old_holdings.empty:
+    if cur.empty or old.empty:
         return {"error": "One or both snapshots have no data"}
 
-    cur_total = float(cur_holdings["value"].sum())
-    old_total = float(old_holdings["value"].sum())
+    cur_total = float(cur["value"].sum())
+    old_total = float(old["value"].sum())
     change = cur_total - old_total
     pct_change = round(change / old_total * 100, 1) if old_total else 0
 
-    old_ac = old_holdings.groupby("asset_class")["value"].sum().rename("previous")
-    new_ac = cur_holdings.groupby("asset_class")["value"].sum().rename("current")
+    old_ac = old.groupby("position_category")["value"].sum().rename("previous")
+    new_ac = cur.groupby("position_category")["value"].sum().rename("current")
     comp = pd.concat([old_ac, new_ac], axis=1).fillna(0)
     comp["change"] = comp["current"] - comp["previous"]
     comp["change_pct"] = ((comp["change"] / comp["previous"]) * 100).round(1)
@@ -157,7 +129,7 @@ def get_comparison(current: str, previous: str) -> dict:
             "previous": float(row["previous"]),
             "current": float(row["current"]),
             "change": float(row["change"]),
-            "change_pct": float(row["change_pct"]) if pd.notna(row["change_pct"]) else 0,
+            "change_pct": float(row["change_pct"]) if pd.notna(row["change_pct"]) and row["change_pct"] not in (float("inf"), float("-inf")) else 0,
         }
         for ac, row in comp.iterrows()
     ]

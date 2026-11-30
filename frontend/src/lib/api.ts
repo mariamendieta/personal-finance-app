@@ -93,6 +93,8 @@ export interface RetirementVsTaxableRow {
   pct_retirement: number;
   taxable: number;
   pct_taxable: number;
+  unknown: number;
+  pct_unknown: number;
   total: number;
   pct_portfolio: number;
 }
@@ -101,6 +103,7 @@ export interface RetirementVsTaxable {
   rows: RetirementVsTaxableRow[];
   retirement_total: number;
   taxable_total: number;
+  unknown_total: number;
   total: number;
 }
 

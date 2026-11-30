@@ -1,0 +1,34 @@
+snapshot_date,institution,account,last4,account_type,owner,ticker,description,asset_class,quantity,price,value,cost_basis,source_file
+2026-03-09,,Joint Brokerage,,Taxable,,VOO,Vanguard S&P 500 ETF,US Equity,51.0,520.45,26542.95,24784.12,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,VTI,Vanguard Total Stock Market ETF,US Equity,36.0,280.3,10090.8,8759.15,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,VXUS,Vanguard Total Intl Stock ETF,International Equity,120.0,62.15,7458.0,6596.02,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,BND,Vanguard Total Bond Market ETF,Fixed Income,90.0,74.5,6705.0,5448.73,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,VNQ,Vanguard Real Estate ETF,Real Estate,24.0,88.2,2116.8,1688.6,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,AAPL,Apple Inc,US Equity,18.0,225.5,4059.0,3139.19,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,MSFT,Microsoft Corp,US Equity,12.0,420.8,5049.6,4164.21,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,GOOGL,Alphabet Inc,US Equity,15.0,175.6,2634.0,2049.97,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,AMZN,Amazon.com Inc,US Equity,9.0,185.4,1668.6,1381.09,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,NVDA,NVIDIA Corp,US Equity,24.0,135.2,3244.8,2820.66,converted from legacy holdings files
+2026-03-09,,Joint Brokerage,,Taxable,,MJLXX,JPMorgan Liquid Assets MM,Cash,3000.0,1.0,3000.0,2594.88,converted from legacy holdings files
+2026-03-09,,Michael's Roth IRA,,Roth IRA,,VOO,Vanguard S&P 500 ETF,US Equity,18.0,520.45,9368.1,7818.69,converted from legacy holdings files
+2026-03-09,,Michael's Roth IRA,,Roth IRA,,VXUS,Vanguard Total Intl Stock ETF,International Equity,60.0,62.15,3729.0,3159.71,converted from legacy holdings files
+2026-03-09,,Michael's Roth IRA,,Roth IRA,,BND,Vanguard Total Bond Market ETF,Fixed Income,48.0,74.5,3576.0,3066.33,converted from legacy holdings files
+2026-03-09,,Michael's Roth IRA,,Roth IRA,,VNQ,Vanguard Real Estate ETF,Real Estate,12.0,88.2,1058.4,988.37,converted from legacy holdings files
+2026-03-09,,Michael's Roth IRA,,Roth IRA,,MJLXX,JPMorgan Liquid Assets MM,Cash,4800.0,1.0,4800.0,4493.47,converted from legacy holdings files
+2026-03-09,,Viviana's Roth IRA,,Roth IRA,,VBTLX,Vanguard Total Bond Market Index Fund,Fixed Income,480.0,9.81,4708.8,4708.8,converted from legacy holdings files
+2026-03-09,,Viviana's Roth IRA,,Roth IRA,,VFIAX,Vanguard 500 Index Fund,US Equity,9.0,628.68,5658.12,5658.12,converted from legacy holdings files
+2026-03-09,,Viviana's Roth IRA,,Roth IRA,,VWO,Vanguard FTSE Emerging Markets ETF,International Equity,72.0,55.89,4024.08,4024.08,converted from legacy holdings files
+2026-03-09,,Viviana's Roth IRA,,Roth IRA,,AVDV,Avantis Intl Small Cap Value ETF,International Equity,24.0,103.88,2493.12,2493.12,converted from legacy holdings files
+2026-03-09,,Viviana's Roth IRA,,Roth IRA,,VMFXX,Vanguard Federal Money Market Fund,Cash,2400.0,1.0,2400.0,2400.0,converted from legacy holdings files
+2026-03-09,,Michael's 401k,,401k,,,Fidelity 500 Index,US Equity,0.0,0.0,15000.0,0.0,converted from legacy holdings files
+2026-03-09,,Michael's 401k,,401k,,,Fidelity Total International Index,International Equity,0.0,0.0,10800.0,0.0,converted from legacy holdings files
+2026-03-09,,Michael's 401k,,401k,,,Fidelity Mid Cap Index,US Equity,0.0,0.0,4800.0,0.0,converted from legacy holdings files
+2026-03-09,,Michael's 401k,,401k,,,Fidelity Small Cap Index,US Equity,0.0,0.0,3000.0,0.0,converted from legacy holdings files
+2026-03-09,,Michael's 401k,,401k,,,Fidelity U.S. Bond Index,Other,0.0,0.0,6000.0,0.0,converted from legacy holdings files
+2026-03-09,,Michael's 401k,,401k,,,FID GROWTH CO POOL CL 3,Other,0.0,0.0,2400.0,0.0,converted from legacy holdings files
+2026-03-09,,Viviana's 401k,,401k,,VOO,VOO,US Equity,18.0,520.0,9360.0,6923.076923076923,converted from legacy holdings files
+2026-03-09,,Viviana's 401k,,401k,,VXUS,VXUS,International Equity,30.0,62.0,1860.0,1653.3333333333333,converted from legacy holdings files
+2026-03-09,,Viviana's 401k,,401k,,BND,BND,Fixed Income,48.0,74.5,3576.0,3379.962192816635,converted from legacy holdings files
+2026-03-09,,Viviana's 401k,,401k,,VTI,VTI,US Equity,12.0,280.5,3366.0,2611.3266097750197,converted from legacy holdings files
+2026-03-09,,Viviana's 401k,,401k,,VTIP,VTIP,US Equity,36.0,63.0,2268.0,2096.118299445471,converted from legacy holdings files
+2026-03-09,,Viviana's 401k,,401k,,VMFXX,VMFXX,Cash,1500.0,1.0,1500.0,1440.922190201729,converted from legacy holdings files

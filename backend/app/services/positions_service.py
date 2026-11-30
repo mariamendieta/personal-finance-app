@@ -24,7 +24,7 @@ import re
 import pandas as pd
 
 from ..config import DATA_DIR, PORTFOLIO_ROOT
-from . import portfolio_service
+from . import holdings_loader
 
 ACCOUNT_TYPES = ["Taxable", "Roth IRA", "Traditional IRA", "401k"]
 RETIREMENT_TYPES = {"Roth IRA", "Traditional IRA", "401k"}
@@ -47,6 +47,8 @@ CRYPTO_TICKERS = {
 ASSET_CLASS_TO_CATEGORY = {
     "cash": "Cash",
     "fixed income": "Fixed Income",
+    "international fixed income": "Fixed Income",
+    "commodities (gold)": "Alternatives",
     "us equity": "US Equity",
     "international equity": "International Equity",
     "real estate": "Real Estate",
@@ -159,7 +161,7 @@ def load_positions(snapshot: str) -> pd.DataFrame:
     path = PORTFOLIO_ROOT / snapshot / "positions.csv"
     if path.exists():
         return _finish(_read_positions_csv(path))
-    holdings = portfolio_service.load_holdings(snapshot)
+    holdings = holdings_loader.load_holdings(snapshot)
     if holdings.empty:
         return _finish(pd.DataFrame(columns=["account", "account_type", "value"]))
     return _finish(holdings)

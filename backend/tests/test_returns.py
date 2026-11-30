@@ -14,7 +14,7 @@ _TMP = tempfile.TemporaryDirectory()
 os.environ["DATA_MODE"] = "production"
 os.environ["PRODUCTION_DATA_DIR"] = _TMP.name
 
-from backend.app.services import positions_service, returns_service  # noqa: E402
+from backend.app.services import portfolio_service, positions_service, returns_service  # noqa: E402
 
 ROOT = Path(_TMP.name) / "InvestmentPortfolio"
 
@@ -145,6 +145,48 @@ class EndToEnd(unittest.TestCase):
             self.assertTrue(any("December 31 baseline" in w for w in r2["warnings"]))
         finally:
             os.rename(ROOT / "2025-12-01-hidden", ROOT / "2025-12-31")
+
+
+class DashboardsShareOneSource(unittest.TestCase):
+    """Every Dashboard calculation must agree with the Positions view."""
+
+    SNAP = "2026-02-28"
+
+    @classmethod
+    def setUpClass(cls):
+        write_snapshot("2026-02-28", [
+            ("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 950, 800),
+            ("Brokerage", "Taxable", "MJLXX", "MONEY MARKET", "Cash", 200, ""),
+            ("IRA", "Roth IRA", "VTI", "Total Market", "US Equity", 530, 400),
+            ("Combined export", "", "XYZ", "Unknown thing", "Unknown", 1000, ""),
+        ])
+        write_snapshot("2026-01-31", [
+            ("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 900, 800),
+            ("Brokerage", "Taxable", "MJLXX", "MONEY MARKET", "Cash", 150, ""),
+        ])
+
+    def test_totals_agree_across_views(self):
+        positions_total = positions_service.get_positions(self.SNAP)["totals"]["value"]
+        self.assertEqual(portfolio_service.get_summary(self.SNAP)["total_value"], positions_total)
+        self.assertEqual(sum(a["value"] for a in portfolio_service.get_asset_allocation(self.SNAP)), positions_total)
+        self.assertEqual(sum(a["value"] for a in portfolio_service.get_by_account(self.SNAP)), positions_total)
+        rvt = portfolio_service.get_retirement_vs_taxable(self.SNAP)
+        self.assertAlmostEqual(rvt["retirement_total"] + rvt["taxable_total"] + rvt["unknown_total"], positions_total)
+
+    def test_unknown_account_type_is_not_counted_as_taxable(self):
+        rvt = portfolio_service.get_retirement_vs_taxable(self.SNAP)
+        self.assertEqual(rvt["retirement_total"], 530)
+        self.assertEqual(rvt["taxable_total"], 1150)
+        self.assertEqual(rvt["unknown_total"], 1000)
+
+    def test_allocation_uses_position_categories(self):
+        names = {a["asset_class"] for a in portfolio_service.get_asset_allocation(self.SNAP)}
+        self.assertEqual(names, {"US Equity", "Cash", "Unclassified"})
+
+    def test_comparison_by_category(self):
+        comp = portfolio_service.get_comparison(self.SNAP, "2026-01-31")
+        self.assertEqual(comp["current_total"] - comp["previous_total"], comp["change"])
+        self.assertIn("Cash", {c["asset_class"] for c in comp["by_asset_class"]})
 
 
 if __name__ == "__main__":
