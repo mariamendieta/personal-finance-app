@@ -217,6 +217,29 @@ export interface AccountInstructions {
   portfolio_files: { label: string; filename: string }[];
 }
 
+export interface HouseholdWindow {
+  months: number;
+  income: number;
+  spending: number;
+  net: number;
+  savings_rate: number | null;
+  avg_monthly_spending: number;
+}
+
+export interface Household {
+  snapshot: string | null;
+  assets: {
+    investments: { snapshot: string | null; total: number; retirement: number; taxable: number; unknown: number; cash_in_taxable_accounts: number };
+    bank_cash: { total: number; accounts: { account: string; balance: number; as_of: string; days_old: number }[] };
+    home: { value: number; as_of: string | null; source: string } | null;
+  };
+  liabilities: { total: number; items: { name: string; institution?: string; last4?: string; principal_balance: number | null; amount_due?: number; payment_due_date?: string; note?: string }[] };
+  net_worth: { financial_assets: number; debt: number; financial_net_of_debt: number; including_home: number | null };
+  cashflow: { last_complete_month: string | null; latest_data_date: string | null; windows: Record<string, HouseholdWindow> };
+  liquidity: { bank_cash: number; taxable_cash: number; liquid_total: number; avg_monthly_spending_6m: number; runway_months: number | null; runway_months_bank_only: number | null };
+  gaps: string[];
+}
+
 export interface Account {
   label: string;
   filePrefix: string;
@@ -333,6 +356,7 @@ export const api = {
   getConcentration: (snapshot: string, top = 10) => fetchAPI<Concentration>("/api/positions/concentration", { snapshot, top }),
   getReturns: (window: string, end: string) => fetchAPI<ReturnsResponse>("/api/returns", { window, end }),
 
+  getHousehold: () => fetchAPI<Household>("/api/household"),
   getAccountInstructions: () => fetchAPI<AccountInstructions>("/api/accounts/instructions"),
 
   // Budget

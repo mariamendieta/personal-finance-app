@@ -39,6 +39,7 @@ So the same code serves synthetic demo data or the real private data, chosen ent
 | Portfolio | `routers/portfolio.py` | `portfolio_service.py` | `Portfolio_Report.xlsx` |
 | Positions | `routers/positions.py` | `positions_service.py` | `<snapshot>/positions.csv`, else the holdings loader |
 | Returns | `routers/returns.py` | `returns_service.py` | per-snapshot positions + `flows.csv`, optional `account_aliases.json` |
+| Household | `routers/household.py` | `household_service.py` | latest snapshot, `balances.json`, `liabilities.json`, optional `household.json`, cash-flow data |
 | Notes | `routers/notes.py` | `notes_service.py` | `transaction_notes.json` |
 | Action items | `routers/action_items.py` | `action_items_service.py` | `ActionItems.md` |
 | Upload | `routers/upload.py` | (writes CSVs into the data dir) | — |

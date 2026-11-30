@@ -5,16 +5,18 @@
 Uses a throwaway data directory with made-up snapshots, never real data.
 """
 
+import json
 import os
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 _TMP = tempfile.TemporaryDirectory()
 os.environ["DATA_MODE"] = "production"
 os.environ["PRODUCTION_DATA_DIR"] = _TMP.name
 
-from backend.app.services import portfolio_service, positions_service, returns_service  # noqa: E402
+from backend.app.services import household_service, portfolio_service, positions_service, returns_service  # noqa: E402
 
 ROOT = Path(_TMP.name) / "InvestmentPortfolio"
 
@@ -289,6 +291,54 @@ class FreshnessAndConcentration(unittest.TestCase):
         self.assertAlmostEqual(first["pct_of_total"], 70.0)
         self.assertNotIn("CASH", [i["ticker"] for i in c["items"]])
         self.assertEqual(len(c["items"]), 3)
+
+
+
+class Household(unittest.TestCase):
+    def test_last_complete_month(self):
+        months = ["2026-09-01", "2026-10-01", "2026-11-01"]
+        self.assertEqual(household_service.last_complete_month(date(2026, 11, 6), months), "2026-10-01")
+        self.assertEqual(household_service.last_complete_month(date(2026, 11, 28), months), "2026-11-01")
+        self.assertIsNone(household_service.last_complete_month(date(2026, 11, 6), ["2026-11-01"]))
+        self.assertIsNone(household_service.last_complete_month(date(2026, 11, 6), []))
+
+    def test_window_metrics(self):
+        m = household_service.window_metrics([{"income": 1000, "spending": 600}, {"income": 1000, "spending": 1400}])
+        self.assertEqual((m["income"], m["spending"], m["net"], m["months"]), (2000, 2000, 0, 2))
+        self.assertEqual(m["savings_rate"], 0.0)
+        self.assertEqual(m["avg_monthly_spending"], 1000)
+        self.assertIsNone(household_service.window_metrics([{"income": 0, "spending": 50}])["savings_rate"])
+
+    def test_net_worth_never_guesses_a_missing_home(self):
+        snap = "2031-01-31"
+        write_snapshot(snap, [("Brokerage", "Taxable", "VOO", "S&P 500 ETF", "US Equity", 800, 700),
+                              ("Brokerage", "Taxable", "CASH", "Cash", "Cash", 200, 200),
+                              ("IRA", "Roth IRA", "VTI", "Total Market", "US Equity", 500, 400)])
+        data = Path(_TMP.name)
+        files = {"balances.json": {"2031-01-20": {"Checking": 300}, "2031-01-30": {"Checking": 350, "Savings": 150}},
+                 "liabilities.json": {"items": [{"name": "Loan", "principal_balance": 400.0}, {"name": "Lease", "principal_balance": None}]}}
+        for name, content in files.items():
+            (data / name).write_text(json.dumps(content))
+        try:
+            h = household_service.get_household()
+            self.assertEqual(h["snapshot"], snap)
+            self.assertEqual(h["assets"]["investments"]["total"], 1500)
+            self.assertEqual(h["assets"]["bank_cash"]["total"], 500)                 # latest balance per account: 350 + 150
+            self.assertEqual(h["liabilities"]["total"], 400)                          # a lease with no principal adds nothing
+            self.assertEqual(h["net_worth"]["financial_net_of_debt"], 1500 + 500 - 400)
+            self.assertIsNone(h["net_worth"]["including_home"])                       # no home value, so none reported
+            self.assertEqual(h["liquidity"]["taxable_cash"], 200)
+            self.assertTrue(any("home value" in g for g in h["gaps"]))
+            # once a home value exists it is included
+            (data / "household.json").write_text(json.dumps({"home_value": {"value": 1000, "as_of": "2031-01-01", "source": "test"}}))
+            self.assertEqual(household_service.get_household()["net_worth"]["including_home"], 1500 + 500 + 1000 - 400)
+        finally:
+            for name in ("balances.json", "liabilities.json", "household.json"):
+                (data / name).unlink(missing_ok=True)
+            d = ROOT / snap
+            for f in d.iterdir():
+                f.unlink()
+            d.rmdir()
 
 
 if __name__ == "__main__":

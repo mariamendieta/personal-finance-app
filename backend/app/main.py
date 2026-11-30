@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import BRAND, BRAND_PALETTE, DATA_MODE, FAMILY_NAME, IS_DEMO
-from .routers import accounts, action_items, balances, budget, cashflow, chat, notes, portfolio, positions, returns, upload
+from .routers import accounts, action_items, balances, budget, cashflow, chat, household, notes, portfolio, positions, returns, upload
 
 app = FastAPI(title="Woffieta Finances API")
 
@@ -23,6 +23,7 @@ app.include_router(cashflow.router)
 app.include_router(portfolio.router)
 app.include_router(positions.router)
 app.include_router(returns.router)
+app.include_router(household.router)
 app.include_router(upload.router)
 app.include_router(chat.router)
 app.include_router(action_items.router)
