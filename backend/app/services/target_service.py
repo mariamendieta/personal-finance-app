@@ -21,6 +21,9 @@ File format::
 from __future__ import annotations
 
 import json
+import os
+import tempfile
+from datetime import date
 
 from ..config import DATA_DIR
 from . import positions_service
@@ -90,3 +93,96 @@ def get_drift(snapshot: str) -> dict:
     out.update({"configured": True, "snapshot": snapshot, "as_of": cfg.get("as_of"),
                 "source": cfg.get("source", ""), "excluded": sorted(cfg.get("exclude", []))})
     return out
+
+
+# ── Saving the target (used by the editor on the Investments tab) ──────────
+
+TARGET_FILE = "target_allocation.json"
+
+
+def read_target() -> dict | None:
+    cfg = _read_config()
+    return cfg or None
+
+
+def validate_target(cfg: dict) -> list[str]:
+    """Human-readable problems with a target definition (empty list = valid)."""
+    known = set(positions_service.CATEGORIES)
+    errors: list[str] = []
+
+    try:
+        date.fromisoformat(str(cfg.get("as_of", ""))[:10])
+    except ValueError:
+        errors.append("Enter the date the target was agreed (YYYY-MM-DD).")
+    if not str(cfg.get("source", "")).strip():
+        errors.append("Say who agreed the target and where it is written down.")
+
+    band = cfg.get("band_points", DEFAULT_BAND)
+    if not isinstance(band, (int, float)) or not 0 <= band <= 50:
+        errors.append("The tolerance band must be between 0 and 50 percentage points.")
+
+    exclude = cfg.get("exclude", [])
+    for c in exclude:
+        if c not in known:
+            errors.append(f"Unknown category in the left-out list: {c}.")
+
+    seen: dict[str, str] = {}
+    for group, cats in cfg.get("groups", {}).items():
+        if not str(group).strip():
+            errors.append("A group needs a name.")
+        for c in cats:
+            if c not in known:
+                errors.append(f"Unknown category in group {group}: {c}.")
+            elif c in seen:
+                errors.append(f"{c} is in two groups ({seen[c]} and {group}).")
+            else:
+                seen[c] = group
+            if c in exclude:
+                errors.append(f"{c} is both left out and in group {group}.")
+
+    targets = cfg.get("targets", {})
+    if not targets:
+        errors.append("Enter at least one target.")
+    allowed = set(cfg.get("groups", {})) | (known - set(seen) - set(exclude))
+    for name, val in targets.items():
+        if name not in allowed:
+            errors.append(f"There is a target for {name}, which is not a group or an included category.")
+        if not isinstance(val, (int, float)) or val < 0 or val > 100:
+            errors.append(f"The target for {name} must be between 0 and 100.")
+    total = sum(v for v in targets.values() if isinstance(v, (int, float)))
+    if targets and abs(total - 100) > 0.01:
+        errors.append(f"Targets add up to {total:g}%; they must add up to 100%.")
+    return errors
+
+
+def save_target(cfg: dict) -> dict:
+    """Validate and write the target file. Raises ValueError(list of messages)."""
+    errors = validate_target(cfg)
+    if errors:
+        raise ValueError(errors)
+    clean = {
+        "as_of": str(cfg["as_of"])[:10],
+        "source": str(cfg["source"]).strip(),
+        "band_points": float(cfg.get("band_points", DEFAULT_BAND)),
+        "exclude": list(cfg.get("exclude", [])),
+        "groups": {g: list(c) for g, c in cfg.get("groups", {}).items() if c},
+        "targets": {k: float(v) for k, v in cfg["targets"].items()},
+    }
+    # Write to a temp file in the same folder, then replace, so a crash never leaves a half file.
+    fd, tmp = tempfile.mkstemp(dir=DATA_DIR, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(clean, f, indent=2)
+            f.write("\n")
+        os.replace(tmp, DATA_DIR / TARGET_FILE)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return clean
+
+
+def delete_target() -> bool:
+    path = DATA_DIR / TARGET_FILE
+    existed = path.exists()
+    path.unlink(missing_ok=True)
+    return existed

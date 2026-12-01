@@ -382,5 +382,45 @@ class TargetDrift(unittest.TestCase):
             d.rmdir()
 
 
+
+class TargetSaving(unittest.TestCase):
+    GOOD = {"as_of": "2027-01-15", "source": "Agreed with advisor, notes dated 2027-01-15", "band_points": 5,
+            "exclude": ["Cash"], "groups": {"Equity": ["US Equity", "International Equity"], "Bonds": ["Fixed Income"]},
+            "targets": {"Equity": 70, "Bonds": 30}}
+
+    def tearDown(self):
+        (Path(_TMP.name) / "target_allocation.json").unlink(missing_ok=True)
+
+    def test_valid_target_is_saved_and_read_back(self):
+        saved = target_service.save_target(dict(self.GOOD))
+        self.assertEqual(saved["targets"], {"Equity": 70.0, "Bonds": 30.0})
+        self.assertEqual(target_service.read_target()["source"], self.GOOD["source"])
+        self.assertTrue((Path(_TMP.name) / "target_allocation.json").exists())
+        self.assertEqual([p.name for p in Path(_TMP.name).glob("*.tmp")], [])      # no stray temp files
+
+    def test_rejects_bad_targets_without_writing(self):
+        cases = [
+            ({"targets": {"Equity": 60, "Bonds": 30}}, "add up"),
+            ({"source": "  "}, "who agreed"),
+            ({"as_of": "soon"}, "date"),
+            ({"groups": {"Equity": ["US Equity", "Nope"], "Bonds": ["Fixed Income"]}}, "Unknown category"),
+            ({"groups": {"Equity": ["US Equity", "International Equity"], "Bonds": ["US Equity"]}}, "two groups"),
+            ({"targets": {"Equity": 70, "Bonds": 20, "Gold": 10}}, "not a group"),
+            ({"targets": {"Equity": 130, "Bonds": -30}}, "between 0 and 100"),
+        ]
+        for change, expect in cases:
+            cfg = dict(self.GOOD); cfg.update(change)
+            with self.assertRaises(ValueError) as ctx:
+                target_service.save_target(cfg)
+            self.assertTrue(any(expect in m for m in ctx.exception.args[0]), (expect, ctx.exception.args[0]))
+        self.assertIsNone(target_service.read_target())                              # nothing was written
+
+    def test_delete_removes_the_target(self):
+        target_service.save_target(dict(self.GOOD))
+        self.assertTrue(target_service.delete_target())
+        self.assertFalse(target_service.delete_target())
+        self.assertIsNone(target_service.read_target())
+
+
 if __name__ == "__main__":
     unittest.main()

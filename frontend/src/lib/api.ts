@@ -262,6 +262,29 @@ export interface AllocationDrift {
   excluded?: string[];
 }
 
+export interface TargetConfig {
+  as_of: string;
+  source: string;
+  band_points: number;
+  exclude: string[];
+  groups: Record<string, string[]>;
+  targets: Record<string, number>;
+}
+
+export interface TargetResponse {
+  config: TargetConfig | null;
+  categories: string[];
+}
+
+/** Thrown when the server rejects a target; `messages` are the reasons to show the user. */
+export class TargetError extends Error {
+  messages: string[];
+  constructor(messages: string[]) {
+    super(messages.join(" "));
+    this.messages = messages;
+  }
+}
+
 export interface Account {
   label: string;
   filePrefix: string;
@@ -378,6 +401,26 @@ export const api = {
   getConcentration: (snapshot: string, top = 10) => fetchAPI<Concentration>("/api/positions/concentration", { snapshot, top }),
   getReturns: (window: string, end: string) => fetchAPI<ReturnsResponse>("/api/returns", { window, end }),
 
+  getTarget: () => fetchAPI<TargetResponse>("/api/portfolio/target"),
+  saveTarget: async (cfg: TargetConfig) => {
+    const res = await fetch(`${API_BASE}/api/portfolio/target`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      const detail = body?.detail;
+      const msgs = Array.isArray(detail)
+        ? detail.map((d: unknown) => (typeof d === "string" ? d : (d as { msg?: string }).msg ?? "Invalid value."))
+        : ["Could not save the target."];
+      throw new TargetError(msgs);
+    }
+    return res.json() as Promise<TargetResponse>;
+  },
+  deleteTarget: async () => {
+    const res = await fetch(`${API_BASE}/api/portfolio/target`, { method: "DELETE" });
+    if (!res.ok) throw new Error(`API error: ${res.status}`);
+    return res.json() as Promise<{ deleted: boolean }>;
+  },
   getDrift: (snapshot: string) => fetchAPI<AllocationDrift>("/api/portfolio/drift", { snapshot }),
   getHousehold: () => fetchAPI<Household>("/api/household"),
   getAccountInstructions: () => fetchAPI<AccountInstructions>("/api/accounts/instructions"),

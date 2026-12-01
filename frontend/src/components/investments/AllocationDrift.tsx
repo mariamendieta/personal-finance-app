@@ -1,8 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { formatCurrency, formatPercent } from "@/lib/format";
+import TargetEditor from "@/components/investments/TargetEditor";
 
 const STATUS_STYLE: Record<string, string> = {
   "within band": "text-verde-hoja",
@@ -12,12 +14,28 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 export default function AllocationDrift({ snapshot }: { snapshot: string }) {
+  const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: ["drift", snapshot],
     queryFn: () => api.getDrift(snapshot),
     enabled: !!snapshot,
   });
+  const { data: target } = useQuery({ queryKey: ["target"], queryFn: api.getTarget });
+  const [editing, setEditing] = useState(false);
   if (!data) return null;
+
+  const editor = editing && target ? (
+    <TargetEditor
+      categories={target.categories}
+      existing={target.config}
+      onCancel={() => setEditing(false)}
+      onDone={() => {
+        setEditing(false);
+        queryClient.invalidateQueries({ queryKey: ["drift"] });
+        queryClient.invalidateQueries({ queryKey: ["target"] });
+      }}
+    />
+  ) : null;
 
   if (!data.configured) {
     return (
@@ -25,17 +43,11 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
         <h2 className="font-[Lora,serif] text-xl text-warm-charcoal mb-1">Allocation vs Target</h2>
         <p className="text-sm text-stone mb-3">
           No target mix is set, so there is nothing to measure drift against. The targets are your household&apos;s own decision
-          (set with your advisor); this page only compares the portfolio to whatever you record. To turn it on, add a
-          <code> target_allocation.json</code> to your data folder in this shape (a format example only; the percentages are yours to set):
+          (set with your advisor); this page only compares the portfolio to whatever you record.
         </p>
-        <pre className="text-xs bg-cool-white border border-cool-gray rounded-lg p-4 overflow-x-auto">{`{
-  "as_of": "YYYY-MM-DD",
-  "source": "who agreed it, and where it is written down",
-  "band_points": 5,
-  "exclude": ["Cash"],
-  "groups": { "Equity": ["US Equity", "International Equity"], "Bonds": ["Fixed Income"] },
-  "targets": { "Equity": <percent>, "Bonds": <percent> }
-}`}</pre>
+        {editor ?? (
+          <button onClick={() => setEditing(true)} className="px-3 py-1.5 text-sm rounded bg-azul text-white">Set a target</button>
+        )}
       </div>
     );
   }
@@ -43,7 +55,11 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
   const rows = data.rows ?? [];
   return (
     <div>
-      <h2 className="font-[Lora,serif] text-xl text-warm-charcoal mb-1">Allocation vs Target</h2>
+      <div className="flex items-center gap-3 mb-1">
+        <h2 className="font-[Lora,serif] text-xl text-warm-charcoal">Allocation vs Target</h2>
+        {!editing && <button onClick={() => setEditing(true)} className="px-3 py-1 text-xs rounded border border-stone text-stone hover:text-azul">Edit target</button>}
+      </div>
+      {editor}
       <p className="text-sm text-stone mb-4">
         Target set {data.as_of ?? "(undated)"}{data.source ? ` · ${data.source}` : ""}. Within ±{data.band_points} points counts as on target
         {data.excluded && data.excluded.length > 0 ? `; ${data.excluded.join(", ")} left out of the percentages` : ""}.
