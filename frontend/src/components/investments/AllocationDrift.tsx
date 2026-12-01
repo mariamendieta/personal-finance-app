@@ -53,7 +53,7 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
   }
 
   const rows = data.rows ?? [];
-  const types = data.account_types ?? [];
+  const types = data.buckets ?? [];
   return (
     <div>
       <div className="flex items-center gap-3 mb-1">
@@ -91,7 +91,7 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
                 <td className="px-4 py-2.5 text-right">{formatCurrency(r.value)}</td>
                 {types.map(t => (
                   <td key={t} className="px-4 py-2.5 text-right text-stone">
-                    {Math.abs(r.by_account_type?.[t] ?? 0) >= 0.5 ? formatCurrency(r.by_account_type![t]) : "—"}
+                    {Math.abs(r.by_bucket?.[t] ?? 0) >= 0.5 ? formatCurrency(r.by_bucket![t]) : "—"}
                   </td>
                 ))}
                 <td className="px-4 py-2.5 text-right">{formatPercent(r.pct)}</td>
@@ -111,7 +111,7 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
               <td className="px-4 py-2.5">Total measured</td>
               <td className="px-4 py-2.5 text-right">{formatCurrency(data.total ?? 0)}</td>
               {types.map(t => (
-                <td key={t} className="px-4 py-2.5 text-right">{formatCurrency(data.totals_by_account_type?.[t] ?? 0)}</td>
+                <td key={t} className="px-4 py-2.5 text-right">{formatCurrency(data.totals_by_bucket?.[t] ?? 0)}</td>
               ))}
               <td colSpan={5} />
             </tr>

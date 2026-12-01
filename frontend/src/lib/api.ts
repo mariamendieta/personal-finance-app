@@ -278,7 +278,7 @@ export interface DriftRow {
   target_pct: number | null;
   drift_points: number | null;
   value_vs_target: number | null;
-  by_account_type?: Record<string, number>;
+  by_bucket?: Record<string, number>;
   status: "within band" | "over" | "under" | "no target";
 }
 
@@ -288,8 +288,8 @@ export interface AllocationDrift {
   total?: number;
   band_points?: number;
   rows?: DriftRow[];
-  account_types?: string[];
-  totals_by_account_type?: Record<string, number>;
+  buckets?: string[];
+  totals_by_bucket?: Record<string, number>;
   warnings?: string[];
   as_of?: string | null;
   source?: string;
