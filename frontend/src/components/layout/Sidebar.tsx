@@ -8,8 +8,6 @@ const NAV_ITEMS = [
   { href: "/cashflow", label: "Cash Flow" },
   { href: "/investments", label: "Investments" },
   { href: "/household", label: "Household" },
-  { href: "/action-items", label: "Action Items" },
-  { href: "/instructions", label: "Instructions" },
 ];
 
 export default function Sidebar({ familyName }: { familyName?: string }) {

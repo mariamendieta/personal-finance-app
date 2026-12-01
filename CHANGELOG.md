@@ -4,6 +4,7 @@ Notable changes to the app. Newest first. Add an entry when you ship a user-visi
 
 ## Unreleased
 
+- Removed the Action Items and Instructions pages (sidebar links, pages and the action-items API client code). Backend endpoints and data files are untouched. The account lists on Investments > Add Data still load from `/api/accounts/instructions`.
 - Removed the Budget tab (sidebar link, page and its API client code). The backend `/api/budget` endpoints and `budgets.json` are untouched, so it can be restored.
 - Investments: the target mix can now be set from the page. **Allocation vs Target** has a "Set a target" / "Edit target" form: group categories, leave some out (e.g. cash), enter a target % per group (must total 100%), a tolerance band, the date, and who agreed it (required). Replacing an existing target asks for confirmation; "Remove target" deletes it. Backed by `GET/PUT/DELETE /api/portfolio/target`, which validates server-side and writes `target_allocation.json` in the data directory atomically. Editing the file by hand still works.
 - Investments: new **Allocation vs Target** section (`GET /api/portfolio/drift`). It measures the current mix against a target the household records in `target_allocation.json` in the data directory (targets by category or by groups of categories, optional exclusions such as cash, and a tolerance band in percentage points), showing current %, target %, difference and the dollar gap. With no file it says so and shows the format; it never assumes any numbers. Demo mode has an illustrative `Demo/target_allocation.json`.

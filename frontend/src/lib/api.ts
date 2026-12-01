@@ -313,15 +313,6 @@ export interface CashflowCoverage {
   coverage: Record<string, string[]>;
 }
 
-export interface ActionItem {
-  task: string;
-  assignee: string;
-  category: string;
-  date_created: string;
-  status: string;
-  date_completed: string;
-}
-
 async function postAPI<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
@@ -424,15 +415,4 @@ export const api = {
     fetchAPI<CashflowCoverage>("/api/upload/cashflow/coverage"),
   setCoverageIgnored: (account_name: string, ignored: boolean) =>
     putAPI<{ ignored: string[] }>("/api/upload/cashflow/coverage/ignore", { account_name, ignored }),
-
-  // Action Items
-  getActionItems: () => fetchAPI<ActionItem[]>("/api/action-items/"),
-  addActionItem: (task: string, assignee: string, category: string, date_created: string) =>
-    postAPI<ActionItem[]>("/api/action-items/", { task, assignee, category, date_created }),
-  updateActionItemStatus: (task: string, status: string, date_completed: string = "") =>
-    putAPI<ActionItem[]>("/api/action-items/status", { task, status, date_completed }),
-  editActionItem: (old_task: string, task: string, assignee: string, category: string) =>
-    putAPI<ActionItem[]>("/api/action-items/edit", { old_task, task, assignee, category }),
-  deleteActionItem: (task: string) =>
-    deleteAPI<ActionItem[]>("/api/action-items/", { task }),
 };
