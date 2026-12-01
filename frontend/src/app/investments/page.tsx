@@ -13,7 +13,6 @@ import SnapshotComparison from "@/components/investments/SnapshotComparison";
 import Concentration from "@/components/investments/Concentration";
 import CashLocation from "@/components/investments/CashLocation";
 import AllocationDrift from "@/components/investments/AllocationDrift";
-import AddInvestmentsTab from "@/components/investments/AddInvestmentsTab";
 import PositionsTab from "@/components/investments/PositionsTab";
 import ReturnsTab from "@/components/investments/ReturnsTab";
 
@@ -143,7 +142,7 @@ export default function InvestmentsPage() {
         </p>
       </div>
 
-      <Tabs tabs={["Dashboard", "Positions", "Returns", "Add Data"]}>
+      <Tabs tabs={["Dashboard", "Positions", "Returns"]}>
         {/* Dashboard tab */}
         <div>
           {isLoading ? (
@@ -152,7 +151,7 @@ export default function InvestmentsPage() {
             </div>
           ) : !snapshots?.length ? (
             <div className="flex items-center justify-center h-64">
-              <p className="text-stone text-lg">No portfolio snapshots found. Upload data in the Add Data tab.</p>
+              <p className="text-stone text-lg">No portfolio snapshots found.</p>
             </div>
           ) : (
             <>
@@ -256,8 +255,6 @@ export default function InvestmentsPage() {
           {snapshot ? <>{snapshotPicker}<ReturnsTab snapshot={snapshot} /></> : <p className="text-stone">No portfolio snapshots found.</p>}
         </div>
 
-        {/* Add Data tab */}
-        <AddInvestmentsTab />
       </Tabs>
     </div>
   );

@@ -148,7 +148,7 @@ def get_chat_response(messages: list[dict]) -> str:
 
         snapshots = get_snapshots()
         if not snapshots:
-            return "No portfolio data found. Upload investment data in the Add Data tab."
+            return "No portfolio data found."
 
         latest = snapshots[0]
         pf = pf_summary(latest)

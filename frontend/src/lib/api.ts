@@ -242,12 +242,6 @@ export interface ReturnsResponse {
   warnings: string[];
 }
 
-export interface AccountInstructions {
-  accounts: { name: string; type: string; owner: string; format: string; notes: string }[];
-  investment_accounts: { name: string; type: string; owner: string; notes: string }[];
-  portfolio_files: { label: string; filename: string }[];
-}
-
 export interface HouseholdWindow {
   months: number;
   income: number;
@@ -426,7 +420,6 @@ export const api = {
   },
   getDrift: (snapshot: string) => fetchAPI<AllocationDrift>("/api/portfolio/drift", { snapshot }),
   getHousehold: () => fetchAPI<Household>("/api/household"),
-  getAccountInstructions: () => fetchAPI<AccountInstructions>("/api/accounts/instructions"),
 
   // Balances
   getBalances: (date: string) => fetchAPI<Record<string, number>>("/api/balances/", { date }),
