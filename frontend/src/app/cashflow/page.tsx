@@ -29,6 +29,7 @@ const PERIOD_OPTIONS = [
 
 export default function CashFlowPage() {
   const [detailMonths, setDetailMonths] = useState(12);
+  const [includeLuthien, setIncludeLuthien] = useState(false);
   const [selectedPeriodKey, setSelectedPeriodKey] = useState("12m");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
@@ -54,37 +55,37 @@ export default function CashFlowPage() {
     queryFn: api.getConfig,
   });
   const { data: summary, isLoading: loadingSummary } = useQuery({
-    queryKey: ["cashflow-summary", detailMonths],
-    queryFn: () => api.getCashFlowSummary(detailMonths),
+    queryKey: ["cashflow-summary", detailMonths, includeLuthien],
+    queryFn: () => api.getCashFlowSummary(detailMonths, includeLuthien),
   });
   const { data: expenses } = useQuery({
-    queryKey: ["monthly-expenses", detailMonths],
-    queryFn: () => api.getMonthlyExpenses(detailMonths),
+    queryKey: ["monthly-expenses", detailMonths, includeLuthien],
+    queryFn: () => api.getMonthlyExpenses(detailMonths, includeLuthien),
   });
   const { data: income } = useQuery({
-    queryKey: ["monthly-income", detailMonths],
-    queryFn: () => api.getMonthlyIncome(detailMonths),
+    queryKey: ["monthly-income", detailMonths, includeLuthien],
+    queryFn: () => api.getMonthlyIncome(detailMonths, includeLuthien),
   });
   const { data: netIncome } = useQuery({
-    queryKey: ["net-income", detailMonths],
-    queryFn: () => api.getNetIncome(detailMonths),
+    queryKey: ["net-income", detailMonths, includeLuthien],
+    queryFn: () => api.getNetIncome(detailMonths, includeLuthien),
   });
   const { data: categories } = useQuery({
-    queryKey: ["spending-by-category", detailMonths],
-    queryFn: () => api.getSpendingByCategory(detailMonths),
+    queryKey: ["spending-by-category", detailMonths, includeLuthien],
+    queryFn: () => api.getSpendingByCategory(detailMonths, includeLuthien),
   });
   const { data: vendors } = useQuery({
-    queryKey: ["top-vendors", detailMonths],
-    queryFn: () => api.getTopVendors(detailMonths),
+    queryKey: ["top-vendors", detailMonths, includeLuthien],
+    queryFn: () => api.getTopVendors(detailMonths, 10, includeLuthien),
   });
   const { data: subcategories } = useQuery({
-    queryKey: ["subcategories", selectedCategory, detailMonths],
-    queryFn: () => api.getSubcategories(selectedCategory!, detailMonths),
+    queryKey: ["subcategories", selectedCategory, detailMonths, includeLuthien],
+    queryFn: () => api.getSubcategories(selectedCategory!, detailMonths, includeLuthien),
     enabled: !!selectedCategory,
   });
   const { data: subcatVendors } = useQuery({
-    queryKey: ["subcat-vendors", selectedCategory, selectedSubcategory, detailMonths],
-    queryFn: () => api.getSubcategoryVendors(selectedCategory!, selectedSubcategory!, detailMonths),
+    queryKey: ["subcat-vendors", selectedCategory, selectedSubcategory, detailMonths, includeLuthien],
+    queryFn: () => api.getSubcategoryVendors(selectedCategory!, selectedSubcategory!, detailMonths, includeLuthien),
     enabled: !!selectedCategory && !!selectedSubcategory,
   });
 
@@ -141,7 +142,17 @@ export default function CashFlowPage() {
                     </button>
                   ))}
                 </div>
+                <label className="ml-4 flex items-center gap-2 text-sm text-stone cursor-pointer">
+                  <input type="checkbox" checked={includeLuthien} onChange={e => setIncludeLuthien(e.target.checked)} />
+                  Include Luthien expenses
+                </label>
               </div>
+
+              {summary && !includeLuthien && (summary.luthien_excluded ?? 0) > 0 && (
+                <p className="text-xs text-stone mb-4">
+                  Luthien expenses ({formatCurrency(summary.luthien_excluded ?? 0)} in this period) are left out of these totals. Tick the box to include them.
+                </p>
+              )}
 
               {summary && (
                 <div className="grid grid-cols-3 gap-6 mb-8">

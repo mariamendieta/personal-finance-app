@@ -4,6 +4,7 @@ Notable changes to the app. Newest first. Add an entry when you ship a user-visi
 
 ## Unreleased
 
+- Cash Flow: **Luthien Expenses** is now left out of every total by default (summary, charts, vendors, and the Household page's spending, savings rate and runway), so business spending does not overstate household spending. It stays a category: a new "Include Luthien expenses" checkbox on the Cash Flow dashboard (and `include_luthien=true` on the `/api/cashflow/*` endpoints) brings it back, and the summary reports how much was left out (`luthien_excluded`).
 - Removed the Action Items and Instructions pages (sidebar links, pages and the action-items API client code). Backend endpoints and data files are untouched. The account lists on Investments > Add Data still load from `/api/accounts/instructions`.
 - Removed the Budget tab (sidebar link, page and its API client code). The backend `/api/budget` endpoints and `budgets.json` are untouched, so it can be restored.
 - Investments: the target mix can now be set from the page. **Allocation vs Target** has a "Set a target" / "Edit target" form: group categories, leave some out (e.g. cash), enter a target % per group (must total 100%), a tolerance band, the date, and who agreed it (required). Replacing an existing target asks for confirmation; "Remove target" deletes it. Backed by `GET/PUT/DELETE /api/portfolio/target`, which validates server-side and writes `target_allocation.json` in the data directory atomically. Editing the file by hand still works.

@@ -23,6 +23,8 @@ export interface CashFlowSummary {
   total_spending: number;
   net_income: number;
   months_available: string[];
+  include_luthien?: boolean;
+  luthien_excluded?: number;
 }
 
 export interface MonthlyExpense {
@@ -348,14 +350,14 @@ export const api = {
   getConfig: () => fetchAPI<AppConfig>("/api/config"),
 
   // Cash Flow
-  getCashFlowSummary: (months = 12) => fetchAPI<CashFlowSummary>("/api/cashflow/summary", { months }),
-  getMonthlyExpenses: (months = 12) => fetchAPI<MonthlyExpense[]>("/api/cashflow/monthly-expenses", { months }),
-  getMonthlyIncome: (months = 12) => fetchAPI<MonthlyIncome[]>("/api/cashflow/monthly-income", { months }),
-  getNetIncome: (months = 12) => fetchAPI<NetIncomeMonth[]>("/api/cashflow/net-income", { months }),
-  getSpendingByCategory: (months = 12) => fetchAPI<CategorySpending[]>("/api/cashflow/spending-by-category", { months }),
-  getSubcategories: (category: string, months = 12) => fetchAPI<SubcategorySpending[]>("/api/cashflow/subcategories", { category, months }),
-  getSubcategoryVendors: (category: string, subcategory: string, months = 12) => fetchAPI<SubcategoryVendor[]>("/api/cashflow/subcategory-vendors", { category, subcategory, months }),
-  getTopVendors: (months = 12, limit = 10) => fetchAPI<VendorSpending[]>("/api/cashflow/top-vendors", { months, limit }),
+  getCashFlowSummary: (months = 12, include_luthien = false) => fetchAPI<CashFlowSummary>("/api/cashflow/summary", { months, include_luthien: String(include_luthien) }),
+  getMonthlyExpenses: (months = 12, include_luthien = false) => fetchAPI<MonthlyExpense[]>("/api/cashflow/monthly-expenses", { months, include_luthien: String(include_luthien) }),
+  getMonthlyIncome: (months = 12, include_luthien = false) => fetchAPI<MonthlyIncome[]>("/api/cashflow/monthly-income", { months, include_luthien: String(include_luthien) }),
+  getNetIncome: (months = 12, include_luthien = false) => fetchAPI<NetIncomeMonth[]>("/api/cashflow/net-income", { months, include_luthien: String(include_luthien) }),
+  getSpendingByCategory: (months = 12, include_luthien = false) => fetchAPI<CategorySpending[]>("/api/cashflow/spending-by-category", { months, include_luthien: String(include_luthien) }),
+  getSubcategories: (category: string, months = 12, include_luthien = false) => fetchAPI<SubcategorySpending[]>("/api/cashflow/subcategories", { category, months, include_luthien: String(include_luthien) }),
+  getSubcategoryVendors: (category: string, subcategory: string, months = 12, include_luthien = false) => fetchAPI<SubcategoryVendor[]>("/api/cashflow/subcategory-vendors", { category, subcategory, months, include_luthien: String(include_luthien) }),
+  getTopVendors: (months = 12, limit = 10, include_luthien = false) => fetchAPI<VendorSpending[]>("/api/cashflow/top-vendors", { months, limit, include_luthien: String(include_luthien) }),
 
   // Portfolio
   getSnapshots: () => fetchAPI<string[]>("/api/portfolio/snapshots"),

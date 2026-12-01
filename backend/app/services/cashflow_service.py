@@ -40,11 +40,21 @@ def invalidate_cache():
     _load_all_monthly_csvs.cache_clear()
 
 
-def get_cashflow_data(months: int = 12) -> pd.DataFrame:
-    """Get cash flow data filtered to last N months."""
+LUTHIEN_CATEGORY = "Luthien Expenses"
+
+
+def get_cashflow_data(months: int = 12, include_luthien: bool = False) -> pd.DataFrame:
+    """Get cash flow data filtered to last N months.
+
+    Luthien Expenses (business spending on the Luthien cards, reimbursable) is a
+    category of its own but is left out of every total by default, so household
+    spending is not overstated. Pass include_luthien=True to see it.
+    """
     df = _load_all_monthly_csvs()
     if df.empty:
         return df
+    if not include_luthien:
+        df = df[df["category"] != LUTHIEN_CATEGORY]
     latest_month = df["month"].max()
     cutoff = (latest_month - (months - 1)).to_timestamp()
     return df[df["month_dt"] >= cutoff].copy()
@@ -148,13 +158,21 @@ def normalize_vendor(desc: str) -> str:
     return desc
 
 
+def _luthien_spending(months: int) -> float:
+    df = get_cashflow_data(months, include_luthien=True)
+    if df.empty:
+        return 0.0
+    luthien = df[(df["category"] == LUTHIEN_CATEGORY) & (df["flow_type"] == "spending")]
+    return float(luthien["amount"].abs().sum())
+
+
 # ── API data builders ──
 
-def get_summary(months: int = 12) -> dict:
-    df = get_cashflow_data(months)
+def get_summary(months: int = 12, include_luthien: bool = False) -> dict:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return {"total_income": 0, "total_spending": 0, "net_income": 0,
-                "months_available": []}
+                "months_available": [], "luthien_excluded": 0, "include_luthien": include_luthien}
     spending = df[df["flow_type"] == "spending"]
     income = df[df["flow_type"] == "income"]
     refunds = df[(df["flow_type"] == "other") & (df["amount"] > 0)]
@@ -166,11 +184,14 @@ def get_summary(months: int = 12) -> dict:
         "total_spending": total_spending,
         "net_income": total_income - total_spending,
         "months_available": months_available,
+        "include_luthien": include_luthien,
+        # Spending left out of the totals above (0 when it is included).
+        "luthien_excluded": 0.0 if include_luthien else _luthien_spending(months),
     }
 
 
-def get_monthly_expenses(months: int = 12) -> list[dict]:
-    df = get_cashflow_data(months)
+def get_monthly_expenses(months: int = 12, include_luthien: bool = False) -> list[dict]:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return []
     spending = df[df["flow_type"] == "spending"].copy()
@@ -209,8 +230,8 @@ def get_monthly_expenses(months: int = 12) -> list[dict]:
     return result
 
 
-def get_monthly_income(months: int = 12) -> list[dict]:
-    df = get_cashflow_data(months)
+def get_monthly_income(months: int = 12, include_luthien: bool = False) -> list[dict]:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return []
     income = df[df["flow_type"] == "income"].copy()
@@ -234,8 +255,8 @@ def get_monthly_income(months: int = 12) -> list[dict]:
     ]
 
 
-def get_net_income(months: int = 12) -> list[dict]:
-    df = get_cashflow_data(months)
+def get_net_income(months: int = 12, include_luthien: bool = False) -> list[dict]:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return []
     spending = df[df["flow_type"] == "spending"]
@@ -263,8 +284,8 @@ def get_net_income(months: int = 12) -> list[dict]:
     ]
 
 
-def get_spending_by_category(months: int = 12) -> list[dict]:
-    df = get_cashflow_data(months)
+def get_spending_by_category(months: int = 12, include_luthien: bool = False) -> list[dict]:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return []
     spending = df[df["flow_type"] == "spending"]
@@ -283,8 +304,8 @@ def get_spending_by_category(months: int = 12) -> list[dict]:
     ]
 
 
-def get_subcategories(category: str, months: int = 12) -> list[dict]:
-    df = get_cashflow_data(months)
+def get_subcategories(category: str, months: int = 12, include_luthien: bool = False) -> list[dict]:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return []
     spending = df[(df["flow_type"] == "spending") & (df["category"] == category)]
@@ -307,8 +328,8 @@ def get_subcategories(category: str, months: int = 12) -> list[dict]:
     ]
 
 
-def get_subcategory_vendors(category: str, subcategory: str, months: int = 12) -> list[dict]:
-    df = get_cashflow_data(months)
+def get_subcategory_vendors(category: str, subcategory: str, months: int = 12, include_luthien: bool = False) -> list[dict]:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return []
     spending = df[(df["flow_type"] == "spending") & (df["category"] == category)].copy()
@@ -333,8 +354,8 @@ def get_subcategory_vendors(category: str, subcategory: str, months: int = 12) -
     ]
 
 
-def get_top_vendors(months: int = 12, limit: int = 10) -> list[dict]:
-    df = get_cashflow_data(months)
+def get_top_vendors(months: int = 12, limit: int = 10, include_luthien: bool = False) -> list[dict]:
+    df = get_cashflow_data(months, include_luthien)
     if df.empty:
         return []
     spending = df[df["flow_type"] == "spending"].copy()
