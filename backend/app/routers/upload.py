@@ -11,8 +11,8 @@ import pandas as pd
 from fastapi import APIRouter, File, Form, UploadFile
 from pydantic import BaseModel
 
-from ..config import CASHFLOW_ROOT, DATA_DIR, PORTFOLIO_ROOT
-from ..services import cashflow_service, coverage_service, portfolio_service
+from ..config import CASHFLOW_ROOT, DATA_DIR
+from ..services import cashflow_service, coverage_service
 
 router = APIRouter(prefix="/api/upload", tags=["upload"])
 
@@ -265,39 +265,3 @@ async def delete_cashflow_file(request: DeleteCashflowFileRequest):
     filepath.unlink()
     return {"deleted": request.filename}
 
-
-@router.post("/portfolio")
-async def upload_portfolio(
-    snapshot_date: str = Form(...),
-    files: list[UploadFile] = File(...),
-    run_analysis: bool = Form(True),
-):
-    dest = PORTFOLIO_ROOT / snapshot_date / "Investments&Balances"
-    dest.mkdir(parents=True, exist_ok=True)
-
-    saved = []
-    for f in files:
-        if not f.filename or not SAFE_FILENAME.match(f.filename):
-            continue
-        filepath = dest / f.filename
-        content = await f.read()
-        filepath.write_bytes(content)
-        saved.append(f.filename)
-
-    results = []
-    if run_analysis:
-        proc = await asyncio.create_subprocess_exec(
-            "python3", str(DATA_DIR / "portfolio.py"),
-            cwd=str(DATA_DIR),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await proc.communicate()
-        results.append({
-            "script": "portfolio.py",
-            "success": proc.returncode == 0,
-            "output": (stdout or stderr).decode()[-500:],
-        })
-        portfolio_service.invalidate_cache()
-
-    return {"saved": saved, "saved_count": len(saved), "pipeline_results": results}
