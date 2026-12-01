@@ -182,6 +182,27 @@ def load_positions(snapshot: str) -> pd.DataFrame:
     return _finish(holdings)
 
 
+def _allowances() -> dict[tuple[str, str], dict]:
+    """Per-account allowances from ``collection_manifest.json`` in the data directory.
+
+    The household can record, per investment account, how many days its data may
+    lag the snapshot (``max_data_lag_days``, e.g. a 401(k) whose plan posts values
+    a few days late), a dollar tolerance for positions vs balance
+    (``reconcile_tolerance``, for live-priced accounts), and whether the account
+    was skipped on purpose (``status: "deferred"``). Keyed by (institution, last4).
+    Without the file there are no allowances and every difference is flagged.
+    """
+    path = DATA_DIR / "collection_manifest.json"
+    if not path.exists():
+        return {}
+    try:
+        manifest = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return {(str(a.get("institution", "")), str(a.get("last4", ""))): a
+            for a in manifest.get("investments", [])}
+
+
 def _records(df: pd.DataFrame) -> list[dict]:
     out = df.astype(object).where(df.notna(), None)
     return out.to_dict(orient="records")
@@ -205,11 +226,15 @@ def _reconcile(snapshot: str, df: pd.DataFrame) -> list[dict] | None:
     bal = bal[bal["Account"].astype(str).str.upper() != "TOTAL"]
     balances = {str(a).strip().lower(): float(b) for a, b in zip(bal["Account"], bal["Balance"])}
     totals = df.groupby("account")["value"].sum()
+    allow = _allowances()
+    ids = df.groupby("account")[["institution", "last4"]].first()
     rows = []
     for account, total in totals.items():
         expected = balances.get(str(account).strip().lower())
+        tol = allow.get((ids.loc[account, "institution"], ids.loc[account, "last4"]), {}).get("reconcile_tolerance")
         rows.append({
             "account": account,
+            "tolerance": tol,
             "positions_total": float(total),
             "balance": expected,
             "difference": None if expected is None else round(float(total) - expected, 2),
@@ -232,7 +257,9 @@ def get_freshness(df: pd.DataFrame, snapshot: str) -> list[dict]:
     except ValueError:
         return []
     out = []
+    allow = _allowances()
     for account, grp in df.groupby("account"):
+        entry = allow.get((grp["institution"].iloc[0], grp["last4"].iloc[0]), {})
         dates = []
         for src in grp["source_file"].dropna().astype(str).unique():
             for found in _DATE_RE.findall(src):
@@ -243,10 +270,12 @@ def get_freshness(df: pd.DataFrame, snapshot: str) -> list[dict]:
         if not dates:
             continue
         oldest = min(dates)
-        if oldest < snap_date:
+        days_old = (snap_date - oldest).days
+        if days_old > int(entry.get("max_data_lag_days", 0)):
             out.append({"account": account, "as_of": oldest.isoformat(),
-                        "days_old": (snap_date - oldest).days,
-                        "value": float(grp["value"].sum())})
+                        "days_old": days_old, "value": float(grp["value"].sum()),
+                        "deferred": entry.get("status") == "deferred",
+                        "note": entry.get("note", "") if entry.get("status") == "deferred" else ""})
     return sorted(out, key=lambda x: -x["days_old"])
 
 

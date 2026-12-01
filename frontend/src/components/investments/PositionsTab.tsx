@@ -88,7 +88,7 @@ export default function PositionsTab({ snapshot }: { snapshot: string }) {
   };
 
   const q = data.quality;
-  const mismatches = (data.reconciliation ?? []).filter(r => r.difference === null || Math.abs(r.difference) > 0.5);
+  const mismatches = (data.reconciliation ?? []).filter(r => r.difference === null || Math.abs(r.difference) > (r.tolerance ?? 0.5));
   const sortBy = (key: keyof PositionRow) => {
     if (key === sortKey) setSortDesc(!sortDesc);
     else { setSortKey(key); setSortDesc(true); }
@@ -160,7 +160,7 @@ export default function PositionsTab({ snapshot }: { snapshot: string }) {
               <li>{formatCurrency(q.unclassified_value)} ({formatPercent(q.unclassified_value / q.total_value * 100)}) has no position category (asset class unknown), usually because only an account balance was captured.</li>
             )}
             {data.freshness.map(f => (
-              <li key={f.account}>{f.account} ({formatCurrency(f.value)}) is as of {f.as_of}, {f.days_old} day{f.days_old === 1 ? "" : "s"} before this snapshot.</li>
+              <li key={f.account}>{f.account} ({formatCurrency(f.value)}) is as of {f.as_of}, {f.days_old} day{f.days_old === 1 ? "" : "s"} before this snapshot{f.deferred ? ` (${f.note || "skipped on purpose"})` : ""}.</li>
             ))}
             {mismatches.map(m => (
               <li key={m.account}>{m.account}: positions total {formatCurrency(m.positions_total, 2)}{m.balance === null ? " has no matching balance" : ` differs from the balance by ${formatCurrency(m.difference ?? 0, 2)}`}.</li>

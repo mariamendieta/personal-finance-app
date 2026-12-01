@@ -210,8 +210,8 @@ export interface PositionsResponse {
     missing_cost_count: number;
     total_value: number;
   };
-  reconciliation: { account: string; positions_total: number; balance: number | null; difference: number | null }[] | null;
-  freshness: { account: string; as_of: string; days_old: number; value: number }[];
+  reconciliation: { account: string; positions_total: number; balance: number | null; difference: number | null; tolerance?: number | null }[] | null;
+  freshness: { account: string; as_of: string; days_old: number; value: number; deferred?: boolean; note?: string }[];
   categories: string[];
   account_types: string[];
 }

@@ -283,6 +283,25 @@ class FreshnessAndConcentration(unittest.TestCase):
         fr = positions_service.get_positions(self.SNAP)["freshness"]
         self.assertEqual([(f["account"], f["as_of"], f["days_old"]) for f in fr], [("Old", "2029-06-01", 29)])
 
+    def test_allowances_from_manifest(self):
+        import json
+        from backend.app.config import DATA_DIR
+        path = DATA_DIR / "collection_manifest.json"
+        self.assertFalse(path.exists())
+        path.write_text(json.dumps({"investments": [
+            {"institution": "X", "last4": "", "account": "Old", "max_data_lag_days": 30},
+        ]}))
+        try:
+            # 'Old' is 29 days stale but within its 30-day allowance, so it is no longer flagged
+            self.assertEqual(positions_service.get_positions(self.SNAP)["freshness"], [])
+            path.write_text(json.dumps({"investments": [
+                {"institution": "X", "last4": "", "account": "Old", "max_data_lag_days": 5, "status": "deferred", "note": "skipped"},
+            ]}))
+            fr = positions_service.get_positions(self.SNAP)["freshness"]
+            self.assertEqual([(f["account"], f["deferred"], f["note"]) for f in fr], [("Old", True, "skipped")])
+        finally:
+            path.unlink()
+
     def test_concentration_consolidates_by_ticker_and_skips_cash(self):
         c = positions_service.get_concentration(self.SNAP, top=3)
         self.assertEqual(c["total_value"], 1000)
