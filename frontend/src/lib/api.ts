@@ -322,29 +322,6 @@ export interface ActionItem {
   date_completed: string;
 }
 
-export interface BudgetCategoryRow {
-  category: string;
-  monthly_budget: number;
-  budget_for_period: number;
-  actual_spent: number;
-  difference: number;
-  avg_12mo: number;
-}
-
-export interface BudgetSummary {
-  total_budget_for_period: number;
-  total_actual: number;
-  total_difference: number;
-  pct_used: number;
-  categories_over: number;
-  categories_under: number;
-}
-
-export interface BudgetVsActual {
-  categories: BudgetCategoryRow[];
-  summary: BudgetSummary;
-}
-
 async function postAPI<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
@@ -424,13 +401,6 @@ export const api = {
   getDrift: (snapshot: string) => fetchAPI<AllocationDrift>("/api/portfolio/drift", { snapshot }),
   getHousehold: () => fetchAPI<Household>("/api/household"),
   getAccountInstructions: () => fetchAPI<AccountInstructions>("/api/accounts/instructions"),
-
-  // Budget
-  getBudget: () => fetchAPI<Record<string, number>>("/api/budget/"),
-  saveBudget: (budgets: Record<string, number>) =>
-    putAPI<Record<string, number>>("/api/budget/", { budgets }),
-  getBudgetVsActual: (months = 1) => fetchAPI<BudgetVsActual>("/api/budget/vs-actual", { months }),
-  getBudgetCategories: () => fetchAPI<string[]>("/api/budget/categories"),
 
   // Balances
   getBalances: (date: string) => fetchAPI<Record<string, number>>("/api/balances/", { date }),
