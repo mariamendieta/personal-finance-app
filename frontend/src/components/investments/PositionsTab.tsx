@@ -10,8 +10,9 @@ import type { Dimension, GroupNode } from "@/lib/positions";
 import MetricCard from "@/components/layout/MetricCard";
 
 const GROUPINGS: { label: string; levels: Dimension[] }[] = [
-  { label: "Category › Account type › Account", levels: ["position_category", "account_type", "account"] },
-  { label: "Account › Category", levels: ["account", "position_category"] },
+  { label: "Category › Account type › Account", levels: ["position_category", "account_type", "account_label"] },
+  { label: "Account › Category", levels: ["account_label", "position_category"] },
+  { label: "Owner › Bank › Account › Category", levels: ["owner", "institution", "account", "position_category"] },
   { label: "Retirement vs Taxable › Category", levels: ["tax_bucket", "position_category"] },
   { label: "Account type › Category", levels: ["account_type", "position_category"] },
 ];
@@ -234,7 +235,9 @@ export default function PositionsTab({ snapshot }: { snapshot: string }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-cool-white">
+                {th("Bank", "institution")}
                 {th("Account", "account")}
+                {th("Owner", "owner")}
                 {th("Type", "account_type")}
                 {th("Bucket", "tax_bucket")}
                 {th("Category", "position_category")}
@@ -250,7 +253,9 @@ export default function PositionsTab({ snapshot }: { snapshot: string }) {
             <tbody>
               {sorted.map((r, i) => (
                 <tr key={`${r.account}/${r.ticker}/${i}`} className="border-t border-cool-gray">
-                  <td className="px-3 py-1.5 whitespace-nowrap">{r.account}</td>
+                  <td className="px-3 py-1.5 whitespace-nowrap">{r.institution || "—"}</td>
+                  <td className="px-3 py-1.5 whitespace-nowrap">{r.account}{r.last4 ? <span className="text-stone text-xs ml-1">…{r.last4}</span> : null}</td>
+                  <td className="px-3 py-1.5 whitespace-nowrap">{r.owner || "—"}</td>
                   <td className="px-3 py-1.5 whitespace-nowrap">{r.account_type}</td>
                   <td className="px-3 py-1.5">{r.tax_bucket}</td>
                   <td className="px-3 py-1.5 whitespace-nowrap">{r.position_category}</td>

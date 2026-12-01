@@ -15,12 +15,12 @@ export default function AccountsPie({ data }: { data: AccountHolding[] }) {
           <Pie
             data={data}
             dataKey="value"
-            nameKey="account"
+            nameKey="account_label"
             cx="50%"
             cy="50%"
             innerRadius={70}
             outerRadius={130}
-            label={({ account, pct_of_portfolio }) => `${account} ${formatPercent(pct_of_portfolio)}`}
+            label={({ account_label, account, pct_of_portfolio }) => `${account_label || account} ${formatPercent(pct_of_portfolio)}`}
             labelLine={{ strokeWidth: 1 }}
           >
             {data.map((_, i) => (

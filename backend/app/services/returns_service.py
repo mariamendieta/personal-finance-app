@@ -171,7 +171,8 @@ def get_returns(window: str = "ytd", end: str | None = None) -> dict:
             # Name, type and bucket come from the latest snapshot so an account is
             # grouped the same way in every period (older snapshots may label it differently).
             latest = values[end][k]
-            entry = {"key": k, "name": latest["name"],
+            entry = {"key": k, "name": latest["name"], "label": latest.get("label", latest["name"]),
+                     "institution": latest.get("institution", ""), "owner": latest.get("owner", ""),
                      "account_type": latest["account_type"],
                      "bucket": latest["bucket"], "start": v0, "end": v1}
             if flows is None or days <= 0:
@@ -239,7 +240,9 @@ def get_returns(window: str = "ytd", end: str | None = None) -> dict:
     for k, e in account_keys.items():
         s = summarize(lambda x, k=k: x["key"] == k)
         if s:
-            accounts.append({"account": e["name"], "account_type": e["account_type"],
+            accounts.append({"account": e["name"], "account_label": e["label"],
+                             "institution": e["institution"], "owner": e["owner"],
+                             "account_type": e["account_type"],
                              "bucket": e["bucket"], "partial": s["periods_included"] < s["periods_total"], **s})
     accounts.sort(key=lambda a: a["end_value"], reverse=True)
 

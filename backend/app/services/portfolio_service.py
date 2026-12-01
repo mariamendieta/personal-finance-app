@@ -44,7 +44,7 @@ def get_by_account(snapshot_name: str) -> list[dict]:
     if df.empty:
         return []
     total = df["value"].sum()
-    acct = df.groupby(["account", "account_type"]).agg(
+    acct = df.groupby(["account", "account_label", "institution", "owner", "account_type"]).agg(
         value=("value", "sum"),
         cost=("cost", "sum"),
         unrealized_gl=("unrealized_gl", "sum"),
@@ -52,6 +52,9 @@ def get_by_account(snapshot_name: str) -> list[dict]:
     return [
         {
             "account": row["account"],
+            "account_label": row["account_label"],
+            "institution": row["institution"],
+            "owner": row["owner"],
             "account_type": row["account_type"],
             "value": float(row["value"]),
             "cost": float(row["cost"]),
@@ -129,7 +132,7 @@ def get_comparison(current: str, previous: str) -> dict:
     old = old_all[old_all["_key"].isin(common)]
 
     def account_names(df: pd.DataFrame, keys) -> list[str]:
-        return sorted(df.loc[df["_key"].isin(keys), "account"].unique())
+        return sorted(df.loc[df["_key"].isin(keys), "account_label"].unique())
 
     cur_total = float(cur["value"].sum())
     old_total = float(old["value"].sum())

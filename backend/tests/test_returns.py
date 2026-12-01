@@ -242,7 +242,7 @@ class DashboardsShareOneSource(unittest.TestCase):
         self.assertEqual(cov["accounts_compared"], 1)
         self.assertFalse(cov["complete"])
         self.assertEqual(cov["all_current_total"], 2680)
-        self.assertEqual(sorted(cov["only_in_current"]), ["Combined export", "IRA"])
+        self.assertEqual(sorted(cov["only_in_current"]), ["Combined export", "X · IRA"])  # label = bank · account
         self.assertEqual(cov["only_in_previous"], [])
         self.assertEqual(sum(c["change"] for c in comp["by_asset_class"]), comp["change"])
         self.assertIn("Cash", {c["asset_class"] for c in comp["by_asset_class"]})

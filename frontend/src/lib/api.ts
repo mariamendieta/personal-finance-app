@@ -81,6 +81,9 @@ export interface AssetAllocation {
 
 export interface AccountHolding {
   account: string;
+  account_label?: string;
+  institution?: string;
+  owner?: string;
   account_type: string;
   value: number;
   cost: number;
@@ -140,6 +143,10 @@ export interface PortfolioComparison {
 
 export interface PositionRow {
   account: string;
+  institution?: string;
+  owner?: string;
+  last4?: string;
+  account_label?: string;
   account_type: string;
   tax_bucket: string;
   position_category: string;
@@ -166,6 +173,10 @@ export interface ConcentrationItem {
 export interface CashLocationRow {
   bucket: string;
   account?: string;
+  account_label?: string;
+  institution?: string;
+  owner?: string;
+  last4?: string;
   account_type?: string;
   cash: number;
   total: number;
@@ -226,7 +237,7 @@ export interface ReturnsResponse {
   periods: { start: string; end: string; days: number; flows_known: boolean }[];
   household: ReturnsSummary | null;
   buckets: (ReturnsSummary & { bucket: string })[];
-  accounts: (ReturnsSummary & { account: string; account_type: string; bucket: string; partial: boolean })[];
+  accounts: (ReturnsSummary & { account: string; account_label?: string; institution?: string; owner?: string; account_type: string; bucket: string; partial: boolean })[];
   series: { date: string; household: number | null; retirement: number | null; taxable: number | null }[];
   warnings: string[];
 }

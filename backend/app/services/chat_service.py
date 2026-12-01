@@ -185,7 +185,7 @@ def get_chat_response(messages: list[dict]) -> str:
                 if a["cost"] > 0:
                     sign = "+" if a["unrealized_gl"] >= 0 else ""
                     gl_str = f" | G/L: {sign}{_fmt(a['unrealized_gl'])} ({a['gl_pct']}%)"
-                lines.append(f"- **{a['account']}** ({a['account_type']}): {_fmt(a['value'])}{gl_str}")
+                lines.append(f"- **{a.get('account_label') or a['account']}** ({a['account_type']}): {_fmt(a['value'])}{gl_str}")
             lines.append(f"\n**Total**: {_fmt(pf['total_value'], 2)}")
             return "\n".join(lines)
 

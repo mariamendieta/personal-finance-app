@@ -60,7 +60,7 @@ ASSET_CLASS_TO_CATEGORY = {
 }
 
 POSITION_COLUMNS = [
-    "account", "account_type", "tax_bucket", "position_category",
+    "account", "institution", "owner", "last4", "account_label", "account_type", "tax_bucket", "position_category",
     "asset_class", "ticker", "description", "quantity", "price",
     "value", "cost", "unrealized_gl", "source_file",
 ]
@@ -116,14 +116,24 @@ def position_category(ticker, description, asset_class, overrides: dict[str, str
     return ASSET_CLASS_TO_CATEGORY.get(str(asset_class or "").strip().lower(), "Other")
 
 
+def account_label(institution, account, owner) -> str:
+    """Readable account name: bank, account and whose it is, without repeating the owner."""
+    inst, acct, own = (str(x or "").strip() for x in (institution, account, owner))
+    label = f"{inst} · {acct}" if inst and inst.lower() not in acct.lower() else acct
+    if own and own.lower() not in acct.lower():
+        label += f" ({own})"
+    return label
+
+
 def _finish(df: pd.DataFrame) -> pd.DataFrame:
     """Add derived fields and guarantee the column set."""
     overrides = _overrides()
     df = df.copy()
-    for col in ("ticker", "description", "asset_class", "source_file"):
+    for col in ("ticker", "description", "asset_class", "source_file", "institution", "owner", "last4"):
         if col not in df.columns:
             df[col] = ""
         df[col] = df[col].fillna("").astype(str)
+    df["account_label"] = [account_label(i, a, o) for i, a, o in zip(df["institution"], df["account"], df["owner"])]
     df["account_type"] = df["account_type"].map(normalize_account_type)
     df["tax_bucket"] = df["account_type"].map(tax_bucket)
     df["position_category"] = [
@@ -141,6 +151,9 @@ def _read_positions_csv(path) -> pd.DataFrame:
     raw = pd.read_csv(path, dtype=str, keep_default_na=False)
     df = pd.DataFrame({
         "account": raw["account"].str.strip(),
+        "institution": raw.get("institution", ""),
+        "owner": raw.get("owner", ""),
+        "last4": raw.get("last4", ""),
         "account_type": raw.get("account_type", ""),
         "ticker": raw.get("ticker", ""),
         "description": raw.get("description", ""),
@@ -289,7 +302,10 @@ def get_cash_location(snapshot: str) -> dict:
         cash = float(grp.loc[grp["position_category"] == "Cash", "value"].sum())
         if cash <= 0:
             continue
-        accounts.append({"account": account, "account_type": account_type, "bucket": bucket,
+        accounts.append({"account": account, "account_label": grp["account_label"].iloc[0],
+                         "institution": grp["institution"].iloc[0], "owner": grp["owner"].iloc[0],
+                         "last4": grp["last4"].iloc[0],
+                         "account_type": account_type, "bucket": bucket,
                          "cash": cash, "total": float(grp["value"].sum()),
                          "pct": pct(cash, float(grp["value"].sum()))})
     accounts.sort(key=lambda a: -a["cash"])

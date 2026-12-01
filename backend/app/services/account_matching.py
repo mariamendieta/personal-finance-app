@@ -45,6 +45,9 @@ def account_values(snapshot: str, aliases: dict[str, str]) -> dict[str, dict]:
     for account, grp in df.groupby("account"):
         out[key(account, aliases)] = {
             "name": account,
+            "label": grp["account_label"].iloc[0],
+            "institution": grp["institution"].iloc[0],
+            "owner": grp["owner"].iloc[0],
             "account_type": grp["account_type"].iloc[0],
             "bucket": grp["tax_bucket"].iloc[0],
             "value": float(grp["value"].sum()),

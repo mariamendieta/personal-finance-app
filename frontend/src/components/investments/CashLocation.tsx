@@ -68,7 +68,9 @@ export default function CashLocation({ snapshot }: { snapshot: string }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-cool-white">
+              <th className="text-left px-4 py-3 font-semibold text-stone">Bank</th>
               <th className="text-left px-4 py-3 font-semibold text-stone">Account</th>
+              <th className="text-left px-4 py-3 font-semibold text-stone">Owner</th>
               <th className="text-left px-4 py-3 font-semibold text-stone">Bucket</th>
               <th className="text-right px-4 py-3 font-semibold text-stone">Cash</th>
               <th className="text-right px-4 py-3 font-semibold text-stone">Account value</th>
@@ -80,10 +82,13 @@ export default function CashLocation({ snapshot }: { snapshot: string }) {
               const over = a.pct > limit;
               return (
                 <tr key={a.account} className={`border-t border-cool-gray ${over ? "bg-amber-50" : ""}`}>
+                  <td className="px-4 py-2.5">{a.institution || "—"}</td>
                   <td className="px-4 py-2.5 font-medium">
                     {a.account}
+                    {a.last4 ? <span className="text-stone text-xs ml-1">…{a.last4}</span> : null}
                     <span className="text-stone text-xs ml-2">{a.account_type}</span>
                   </td>
+                  <td className="px-4 py-2.5">{a.owner || "—"}</td>
                   <td className="px-4 py-2.5 text-stone">{a.bucket}</td>
                   <td className="px-4 py-2.5 text-right">{formatCurrency(a.cash)}</td>
                   <td className="px-4 py-2.5 text-right text-stone">{formatCurrency(a.total)}</td>

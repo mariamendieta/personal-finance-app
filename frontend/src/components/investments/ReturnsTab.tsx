@@ -135,8 +135,8 @@ export default function ReturnsTab({ snapshot }: { snapshot: string }) {
                 <Row label="Household" s={h} />
                 {data.buckets.map(b => <Row key={b.bucket} label={b.bucket} s={b} />)}
                 {data.accounts.map(a => (
-                  <Row key={a.account} label={a.account} s={a} indent
-                    sub={`${a.account_type}${a.partial ? " · partial" : ""}`} />
+                  <Row key={a.account} label={a.account_label || a.account} s={a} indent
+                    sub={`${[a.institution, a.owner].filter(Boolean).join(" · ")}${a.institution || a.owner ? " · " : ""}${a.account_type}${a.partial ? " · partial" : ""}`} />
                 ))}
               </tbody>
             </table>

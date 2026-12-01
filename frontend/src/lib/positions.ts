@@ -1,6 +1,6 @@
 import type { PositionRow } from "@/lib/api";
 
-export type Dimension = "position_category" | "account_type" | "account" | "tax_bucket";
+export type Dimension = "position_category" | "account_type" | "account" | "account_label" | "owner" | "institution" | "tax_bucket";
 
 export interface GroupNode {
   path: string; // unique id: parent path + this label
@@ -52,7 +52,7 @@ function csvCell(v: unknown): string {
 
 export function positionsToCsv(rows: PositionRow[]): string {
   const cols: (keyof PositionRow)[] = [
-    "account", "account_type", "tax_bucket", "position_category", "asset_class",
+    "institution", "account", "last4", "owner", "account_type", "tax_bucket", "position_category", "asset_class",
     "ticker", "description", "quantity", "price", "value", "cost", "unrealized_gl",
   ];
   return [cols.join(","), ...rows.map(r => cols.map(c => csvCell(r[c])).join(","))].join("\n");
