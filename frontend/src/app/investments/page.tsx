@@ -11,6 +11,7 @@ import AccountsPie from "@/components/investments/AccountsPie";
 import RetirementVsTaxable from "@/components/investments/RetirementVsTaxable";
 import SnapshotComparison from "@/components/investments/SnapshotComparison";
 import Concentration from "@/components/investments/Concentration";
+import CashLocation from "@/components/investments/CashLocation";
 import AllocationDrift from "@/components/investments/AllocationDrift";
 import AddInvestmentsTab from "@/components/investments/AddInvestmentsTab";
 import PositionsTab from "@/components/investments/PositionsTab";
@@ -210,6 +211,10 @@ export default function InvestmentsPage() {
               <hr className="border-cool-gray my-8" />
 
               <AllocationDrift snapshot={snapshot} />
+
+              <hr className="border-cool-gray my-8" />
+
+              <CashLocation snapshot={snapshot} />
 
               <hr className="border-cool-gray my-8" />
 

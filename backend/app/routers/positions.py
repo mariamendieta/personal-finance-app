@@ -24,3 +24,8 @@ def positions(
 @router.get("/concentration")
 def concentration(snapshot: str = Query(...), top: int = Query(10, ge=1, le=50)):
     return positions_service.get_concentration(snapshot, top)
+
+
+@router.get("/cash")
+def cash_location(snapshot: str = Query(...)):
+    return positions_service.get_cash_location(snapshot)

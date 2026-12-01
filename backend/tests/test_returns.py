@@ -294,6 +294,17 @@ class FreshnessAndConcentration(unittest.TestCase):
 
 
 
+    def test_cash_location_by_bucket_and_account(self):
+        c = positions_service.get_cash_location(self.SNAP)
+        self.assertEqual(c["cash_total"], 200)
+        taxable = next(b for b in c["buckets"] if b["bucket"] == "Taxable")
+        self.assertEqual((taxable["cash"], taxable["total"]), (200, 850))
+        retirement = next(b for b in c["buckets"] if b["bucket"] == "Retirement")
+        self.assertEqual(retirement["cash"], 0)
+        # only accounts that hold cash are listed
+        self.assertEqual([(a["account"], a["pct"]) for a in c["accounts"]], [("Fresh", 25.0)])
+
+
 class Household(unittest.TestCase):
     def test_last_complete_month(self):
         months = ["2026-09-01", "2026-10-01", "2026-11-01"]

@@ -163,6 +163,24 @@ export interface ConcentrationItem {
   category: string;
 }
 
+export interface CashLocationRow {
+  bucket: string;
+  account?: string;
+  account_type?: string;
+  cash: number;
+  total: number;
+  pct: number;
+}
+
+export interface CashLocation {
+  snapshot: string;
+  total_value: number;
+  cash_total: number;
+  cash_pct: number;
+  buckets: CashLocationRow[];
+  accounts: CashLocationRow[];
+}
+
 export interface Concentration {
   snapshot: string;
   total_value: number;
@@ -368,6 +386,7 @@ export const api = {
   getComparison: (current: string, previous: string) => fetchAPI<PortfolioComparison>("/api/portfolio/compare", { current, previous }),
 
   getPositions: (snapshot: string) => fetchAPI<PositionsResponse>("/api/positions", { snapshot }),
+  getCashLocation: (snapshot: string) => fetchAPI<CashLocation>("/api/positions/cash", { snapshot }),
   getConcentration: (snapshot: string, top = 10) => fetchAPI<Concentration>("/api/positions/concentration", { snapshot, top }),
   getReturns: (window: string, end: string) => fetchAPI<ReturnsResponse>("/api/returns", { window, end }),
 

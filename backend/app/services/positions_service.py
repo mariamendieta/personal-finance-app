@@ -260,6 +260,44 @@ def get_concentration(snapshot: str, top: int = 10) -> dict:
             "top_pct": round(sum(r["pct_of_total"] for r in items), 2)}
 
 
+def get_cash_location(snapshot: str) -> dict:
+    """Where the cash sits: share of each bucket and each account held in cash.
+
+    The Allocation vs Target view works on the whole portfolio, so cash parked
+    inside retirement accounts can hide behind a healthy overall mix. This view
+    shows cash as a percentage of its own bucket and of its own account.
+    Only accounts that hold some cash are listed.
+    """
+    df = load_positions(snapshot)
+    total = float(df["value"].sum()) if not df.empty else 0.0
+    if df.empty:
+        return {"snapshot": snapshot, "total_value": 0.0, "cash_total": 0.0, "buckets": [], "accounts": []}
+    is_cash = df["position_category"] == "Cash"
+
+    def pct(part: float, whole: float) -> float:
+        return round(part / whole * 100, 2) if whole else 0.0
+
+    buckets = []
+    for bucket, grp in df.groupby("tax_bucket"):
+        cash = float(grp.loc[grp["position_category"] == "Cash", "value"].sum())
+        buckets.append({"bucket": bucket, "cash": cash, "total": float(grp["value"].sum()),
+                        "pct": pct(cash, float(grp["value"].sum()))})
+    buckets.sort(key=lambda b: -b["cash"])
+
+    accounts = []
+    for (account, account_type, bucket), grp in df.groupby(["account", "account_type", "tax_bucket"]):
+        cash = float(grp.loc[grp["position_category"] == "Cash", "value"].sum())
+        if cash <= 0:
+            continue
+        accounts.append({"account": account, "account_type": account_type, "bucket": bucket,
+                         "cash": cash, "total": float(grp["value"].sum()),
+                         "pct": pct(cash, float(grp["value"].sum()))})
+    accounts.sort(key=lambda a: -a["cash"])
+    cash_total = float(df.loc[is_cash, "value"].sum())
+    return {"snapshot": snapshot, "total_value": total, "cash_total": cash_total,
+            "cash_pct": pct(cash_total, total), "buckets": buckets, "accounts": accounts}
+
+
 def get_positions(snapshot: str, account: str | None = None, bucket: str | None = None,
                   category: str | None = None, account_type: str | None = None,
                   q: str | None = None) -> dict:

@@ -4,6 +4,7 @@ Notable changes to the app. Newest first. Add an entry when you ship a user-visi
 
 ## Unreleased
 
+- Investments: new **Where the Cash Sits** section (`GET /api/positions/cash`). The Allocation vs Target view works on the whole portfolio, so cash parked inside retirement accounts can hide behind a healthy overall mix. This shows cash as a share of each bucket (Retirement / Taxable) and of each account that holds any, and highlights accounts above a reminder limit you set on the page (default 5%, remembered in the browser). The limit is a view setting, not a target.
 - Cash Flow: **Luthien Expenses** is now left out of every total by default (summary, charts, vendors, and the Household page's spending, savings rate and runway), so business spending does not overstate household spending. It stays a category: a new "Include Luthien expenses" checkbox on the Cash Flow dashboard (and `include_luthien=true` on the `/api/cashflow/*` endpoints) brings it back, and the summary reports how much was left out (`luthien_excluded`).
 - Removed the Action Items and Instructions pages (sidebar links, pages and the action-items API client code). Backend endpoints and data files are untouched. The account lists on Investments > Add Data still load from `/api/accounts/instructions`.
 - Removed the Budget tab (sidebar link, page and its API client code). The backend `/api/budget` endpoints and `budgets.json` are untouched, so it can be restored.
