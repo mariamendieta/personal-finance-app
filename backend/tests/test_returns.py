@@ -301,8 +301,9 @@ class FreshnessAndConcentration(unittest.TestCase):
         self.assertEqual((taxable["cash"], taxable["total"]), (200, 850))
         retirement = next(b for b in c["buckets"] if b["bucket"] == "Retirement")
         self.assertEqual(retirement["cash"], 0)
-        # only accounts that hold cash are listed
-        self.assertEqual([(a["account"], a["pct"]) for a in c["accounts"]], [("Fresh", 25.0)])
+        # every account is listed, biggest cash first; accounts without cash show 0%
+        self.assertEqual([(a["account"], a["pct"]) for a in c["accounts"]],
+                         [("Fresh", 25.0), ("Old", 0.0), ("Chase-like", 0.0)])  # ties: larger account first
 
 
 class Household(unittest.TestCase):

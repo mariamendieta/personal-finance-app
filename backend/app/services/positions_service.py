@@ -279,7 +279,7 @@ def get_cash_location(snapshot: str) -> dict:
     The Allocation vs Target view works on the whole portfolio, so cash parked
     inside retirement accounts can hide behind a healthy overall mix. This view
     shows cash as a percentage of its own bucket and of its own account.
-    Only accounts that hold some cash are listed.
+    Every investment account is listed, including those holding no cash.
     """
     df = load_positions(snapshot)
     total = float(df["value"].sum()) if not df.empty else 0.0
@@ -300,15 +300,13 @@ def get_cash_location(snapshot: str) -> dict:
     accounts = []
     for (account, account_type, bucket), grp in df.groupby(["account", "account_type", "tax_bucket"]):
         cash = float(grp.loc[grp["position_category"] == "Cash", "value"].sum())
-        if cash <= 0:
-            continue
         accounts.append({"account": account, "account_label": grp["account_label"].iloc[0],
                          "institution": grp["institution"].iloc[0], "owner": grp["owner"].iloc[0],
                          "last4": grp["last4"].iloc[0],
                          "account_type": account_type, "bucket": bucket,
                          "cash": cash, "total": float(grp["value"].sum()),
                          "pct": pct(cash, float(grp["value"].sum()))})
-    accounts.sort(key=lambda a: -a["cash"])
+    accounts.sort(key=lambda a: (-a["cash"], -a["total"]))
     cash_total = float(df.loc[is_cash, "value"].sum())
     return {"snapshot": snapshot, "total_value": total, "cash_total": cash_total,
             "cash_pct": pct(cash_total, total), "buckets": buckets, "accounts": accounts}
