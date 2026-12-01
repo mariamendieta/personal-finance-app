@@ -29,6 +29,7 @@ from ..config import DATA_DIR
 from . import positions_service
 
 DEFAULT_BAND = 5.0
+ACCOUNT_TYPE_ORDER = ["Taxable", "Roth IRA", "Traditional IRA", "401k"]
 
 
 def _read_config() -> dict:
@@ -41,8 +42,14 @@ def _read_config() -> dict:
         return {}
 
 
-def compute_drift(values_by_category: dict[str, float], cfg: dict) -> dict:
-    """Pure calculation, unit-tested: current vs target by group."""
+def compute_drift(values_by_category: dict[str, float], cfg: dict,
+                  values_by_type: dict[str, dict[str, float]] | None = None) -> dict:
+    """Pure calculation, unit-tested: current vs target by group.
+
+    values_by_type (optional): {account type: {category: value}}, used to show each
+    group's dollars split by account type (Taxable, Roth IRA, ...). It does not
+    change the percentages or drift.
+    """
     exclude = set(cfg.get("exclude", []))
     groups = cfg.get("groups", {})
     cat_to_group = {c: g for g, cats in groups.items() for c in cats}
@@ -56,6 +63,20 @@ def compute_drift(values_by_category: dict[str, float], cfg: dict) -> dict:
         key = cat_to_group.get(cat, cat)
         by_group[key] = by_group.get(key, 0.0) + val
     total = sum(by_group.values())
+
+    # Dollars per group per account type (same grouping and exclusions as above).
+    by_type: dict[str, dict[str, float]] = {}
+    for acct_type, cats in (values_by_type or {}).items():
+        for cat, val in cats.items():
+            if cat in exclude:
+                continue
+            g = cat_to_group.get(cat, cat)
+            by_type.setdefault(g, {})
+            by_type[g][acct_type] = by_type[g].get(acct_type, 0.0) + val
+    type_totals: dict[str, float] = {}
+    for per in by_type.values():
+        for t, v in per.items():
+            type_totals[t] = type_totals.get(t, 0.0) + v
 
     rows = []
     for name in sorted(set(by_group) | set(targets), key=lambda n: -by_group.get(n, 0.0)):
@@ -73,6 +94,7 @@ def compute_drift(values_by_category: dict[str, float], cfg: dict) -> dict:
             "group": name, "value": value, "pct": round(pct, 2), "target_pct": target,
             "drift_points": None if drift is None else round(drift, 2),
             "value_vs_target": None if target is None else value - target / 100 * total,
+            "by_account_type": by_type.get(name, {}),
             "status": status,
         })
 
@@ -80,7 +102,10 @@ def compute_drift(values_by_category: dict[str, float], cfg: dict) -> dict:
     target_sum = sum(targets.values())
     if targets and abs(target_sum - 100) > 0.01:
         warnings.append(f"Targets add up to {target_sum:g}%, not 100%.")
-    return {"total": total, "band_points": band, "rows": rows, "warnings": warnings}
+    return {"total": total, "band_points": band, "rows": rows, "warnings": warnings,
+            "account_types": [t for t in ACCOUNT_TYPE_ORDER if t in type_totals]
+            + sorted(t for t in type_totals if t not in ACCOUNT_TYPE_ORDER),
+            "totals_by_account_type": type_totals}
 
 
 def get_drift(snapshot: str) -> dict:
@@ -89,7 +114,11 @@ def get_drift(snapshot: str) -> dict:
         return {"configured": False, "snapshot": snapshot}
     df = positions_service.load_positions(snapshot)
     by_cat = df.groupby("position_category")["value"].sum().to_dict() if not df.empty else {}
-    out = compute_drift({k: float(v) for k, v in by_cat.items()}, cfg)
+    by_type: dict[str, dict[str, float]] = {}
+    if not df.empty:
+        for (acct_type, cat), val in df.groupby(["account_type", "position_category"])["value"].sum().items():
+            by_type.setdefault(acct_type, {})[cat] = float(val)
+    out = compute_drift({k: float(v) for k, v in by_cat.items()}, cfg, by_type)
     out.update({"configured": True, "snapshot": snapshot, "as_of": cfg.get("as_of"),
                 "source": cfg.get("source", ""), "excluded": sorted(cfg.get("exclude", []))})
     return out

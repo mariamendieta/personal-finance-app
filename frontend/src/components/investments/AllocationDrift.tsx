@@ -53,6 +53,7 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
   }
 
   const rows = data.rows ?? [];
+  const types = data.account_types ?? [];
   return (
     <div>
       <div className="flex items-center gap-3 mb-1">
@@ -75,6 +76,7 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
             <tr className="bg-cool-white">
               <th className="text-left px-4 py-3 font-semibold text-stone">Group</th>
               <th className="text-right px-4 py-3 font-semibold text-stone">Value</th>
+              {types.map(t => <th key={t} className="text-right px-4 py-3 font-semibold text-stone">{t}</th>)}
               <th className="text-right px-4 py-3 font-semibold text-stone">Current</th>
               <th className="text-right px-4 py-3 font-semibold text-stone">Target</th>
               <th className="text-right px-4 py-3 font-semibold text-stone">Difference</th>
@@ -87,6 +89,11 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
               <tr key={r.group} className="border-t border-cool-gray">
                 <td className="px-4 py-2.5 font-medium">{r.group}</td>
                 <td className="px-4 py-2.5 text-right">{formatCurrency(r.value)}</td>
+                {types.map(t => (
+                  <td key={t} className="px-4 py-2.5 text-right text-stone">
+                    {Math.abs(r.by_account_type?.[t] ?? 0) >= 0.5 ? formatCurrency(r.by_account_type![t]) : "—"}
+                  </td>
+                ))}
                 <td className="px-4 py-2.5 text-right">{formatPercent(r.pct)}</td>
                 <td className="px-4 py-2.5 text-right text-stone">{r.target_pct === null ? "—" : formatPercent(r.target_pct)}</td>
                 <td className="px-4 py-2.5 text-right">
@@ -103,6 +110,9 @@ export default function AllocationDrift({ snapshot }: { snapshot: string }) {
             <tr className="border-t-2 border-warm-charcoal bg-cool-white font-semibold">
               <td className="px-4 py-2.5">Total measured</td>
               <td className="px-4 py-2.5 text-right">{formatCurrency(data.total ?? 0)}</td>
+              {types.map(t => (
+                <td key={t} className="px-4 py-2.5 text-right">{formatCurrency(data.totals_by_account_type?.[t] ?? 0)}</td>
+              ))}
               <td colSpan={5} />
             </tr>
           </tfoot>

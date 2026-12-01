@@ -370,6 +370,19 @@ class TargetDrift(unittest.TestCase):
         self.assertAlmostEqual(eq["value_vs_target"], 600 - 0.70 * 800)
         self.assertEqual(r["warnings"], [])
 
+    def test_dollars_split_by_account_type(self):
+        by_type = {"Taxable": {"US Equity": 300.0, "Cash": 50.0},
+                   "Roth IRA": {"US Equity": 200.0, "International Equity": 100.0, "Fixed Income": 200.0, "Cash": 150.0}}
+        cfg = {"exclude": ["Cash"], "groups": {"Equity": ["US Equity", "International Equity"]},
+               "targets": {"Equity": 75, "Fixed Income": 25}}
+        r = target_service.compute_drift(self.VALUES, cfg, by_type)
+        eq = next(x for x in r["rows"] if x["group"] == "Equity")
+        self.assertEqual(eq["by_account_type"], {"Taxable": 300.0, "Roth IRA": 300.0})
+        self.assertEqual(sum(eq["by_account_type"].values()), eq["value"])        # splits add up to the group value
+        self.assertEqual(r["account_types"], ["Taxable", "Roth IRA"])
+        self.assertEqual(r["totals_by_account_type"], {"Taxable": 300.0, "Roth IRA": 500.0})  # cash excluded
+        self.assertEqual(sum(r["totals_by_account_type"].values()), r["total"])
+
     def test_over_under_and_untargeted(self):
         r = target_service.compute_drift(self.VALUES, {"targets": {"US Equity": 40, "Fixed Income": 40, "Cash": 20}, "band_points": 2})
         by = {x["group"]: x for x in r["rows"]}

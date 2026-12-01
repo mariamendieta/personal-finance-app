@@ -1,6 +1,6 @@
 "use client";
 
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import type { AccountHolding } from "@/lib/api";
 import { formatCurrency, formatPercent } from "@/lib/format";
 
@@ -20,7 +20,7 @@ export default function AccountsPie({ data }: { data: AccountHolding[] }) {
             cy="50%"
             innerRadius={70}
             outerRadius={130}
-            label={({ account_label, account, pct_of_portfolio }) => `${account_label || account} ${formatPercent(pct_of_portfolio)}`}
+            label={({ pct_of_portfolio }) => formatPercent(pct_of_portfolio)}
             labelLine={{ strokeWidth: 1 }}
           >
             {data.map((_, i) => (
@@ -28,6 +28,7 @@ export default function AccountsPie({ data }: { data: AccountHolding[] }) {
             ))}
           </Pie>
           <Tooltip formatter={(value: number) => formatCurrency(value)} />
+          <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, maxWidth: "45%" }} />
         </PieChart>
       </ResponsiveContainer>
     </div>
